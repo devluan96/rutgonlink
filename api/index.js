@@ -3327,6 +3327,16 @@ function getCountryEnglishNameFromCode(code) {
   return regionNamesEn?.of(code) || code;
 }
 
+function decodeGeoHeaderValue(input) {
+  const value = String(input || "").trim();
+  if (!value) return "";
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function extractClickGeo(req) {
   const countryCode = normalizeCountryCode(
     req.headers["cf-ipcountry"] ||
@@ -3337,17 +3347,21 @@ function extractClickGeo(req) {
   );
   const countryName =
     normalizeAnalyticsText(
-      req.headers["x-vercel-ip-country-name"] ||
-        req.headers["x-country-name"] ||
-        req.headers["cf-country-name"] ||
-        "",
+      decodeGeoHeaderValue(
+        req.headers["x-vercel-ip-country-name"] ||
+          req.headers["x-country-name"] ||
+          req.headers["cf-country-name"] ||
+          "",
+      ),
       120,
     ) || getCountryNameFromCode(countryCode);
   const city = normalizeAnalyticsText(
-    req.headers["cf-ipcity"] ||
-      req.headers["x-vercel-ip-city"] ||
-      req.headers["x-city"] ||
-      "",
+    decodeGeoHeaderValue(
+      req.headers["cf-ipcity"] ||
+        req.headers["x-vercel-ip-city"] ||
+        req.headers["x-city"] ||
+        "",
+    ),
     120,
   );
   return {
@@ -3655,7 +3669,8 @@ function accumulateAnalyticsMaps(
     normalizeAnalyticsText(row?.country_name, 120) ||
     getCountryNameFromCode(countryCode) ||
     "Không rõ";
-  const cityName = normalizeAnalyticsText(row?.city, 120) || "Không rõ";
+  const cityName =
+    normalizeAnalyticsText(decodeGeoHeaderValue(row?.city), 120) || "Không rõ";
   if (countryCode) {
     target.trackedGeoClicks += 1;
     if (!target.countryMap.has(countryCode)) {
@@ -14529,6 +14544,8 @@ module.exports.__testUtils = {
   resolveShopeeShortUrl,
   canPurchaseBillingPlan,
   getEffectiveUserPlan,
+  extractClickGeo,
+  buildStatsAnalyticsWithRecentBuckets,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
