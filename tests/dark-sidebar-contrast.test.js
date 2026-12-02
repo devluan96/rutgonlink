@@ -47,11 +47,24 @@ test("dark desktop sidebar uses a subdued rail and avoids a white active tile", 
     </html>
   `);
 
-  const colors = await page.evaluate(() => ({
-    rail: getComputedStyle(document.querySelector(".sidebar")).backgroundColor,
-    active: getComputedStyle(document.querySelector(".sitem.active")).backgroundColor,
-  }));
+  const visualState = await page.evaluate(() => {
+    const active = document.querySelector(".sitem.active");
+    const inactive = document.querySelector(".sitem:not(.active)");
+    const activeRect = active.getBoundingClientRect();
+    const inactiveRect = inactive.getBoundingClientRect();
 
-  assert.ok(relativeLuminance(colors.rail) < 0.1, colors);
-  assert.ok(relativeLuminance(colors.active) < 0.3, colors);
+    return {
+      rail: getComputedStyle(document.querySelector(".sidebar")).backgroundColor,
+      active: getComputedStyle(active).backgroundColor,
+      activeCenter: activeRect.left + activeRect.width / 2,
+      inactiveCenter: inactiveRect.left + inactiveRect.width / 2,
+    };
+  });
+
+  assert.ok(relativeLuminance(visualState.rail) < 0.1, visualState);
+  assert.ok(relativeLuminance(visualState.active) < 0.3, visualState);
+  assert.ok(
+    Math.abs(visualState.activeCenter - visualState.inactiveCenter) < 0.5,
+    visualState,
+  );
 });

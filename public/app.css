@@ -12656,7 +12656,7 @@ html[data-theme="dark"] #page-dashboard .dashboard-action-copy small {
     background: #fff;
     border-color: rgba(255, 255, 255, 0.82);
     box-shadow: 0 8px 18px rgba(42, 27, 113, 0.18);
-    transform: translateX(3px);
+    transform: none;
   }
 
   html[data-theme="dark"] #appScreen .sidebar {
