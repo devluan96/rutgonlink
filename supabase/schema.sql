@@ -447,10 +447,10 @@ WITH params AS (
       ) - ((GREATEST(COALESCE(p_days, 0), 1) - 1) * INTERVAL '1 day')
     ) AT TIME ZONE COALESCE(NULLIF(TRIM(p_timezone), ''), 'Asia/Ho_Chi_Minh') AS window_start
 ),
-filtered AS (
+standard_clicks AS (
   SELECT
     c.id,
-    c.link_id,
+    'link:' || c.link_id::TEXT AS visitor_key,
     COALESCE(NULLIF(TRIM(c.ip), ''), 'no-ip') AS visitor_ip,
     COALESCE(NULLIF(TRIM(c.user_agent), ''), 'no-ua') AS visitor_ua,
     c.clicked_at,
@@ -492,6 +492,78 @@ filtered AS (
   )
     AND (p.days = 0 OR c.clicked_at >= p.window_start)
 ),
+funnel_clicks AS (
+  SELECT
+    fc.id,
+    'funnel:' || fc.article_funnel_id::TEXT || ':' ||
+      COALESCE(NULLIF(TRIM(fc.stage_key), ''), '3s') AS visitor_key,
+    COALESCE(NULLIF(TRIM(fc.ip), ''), 'no-ip') AS visitor_ip,
+    COALESCE(NULLIF(TRIM(fc.user_agent), ''), 'no-ua') AS visitor_ua,
+    fc.clicked_at,
+    CASE
+      WHEN UPPER(TRIM(COALESCE(fc.country_code, ''))) ~ '^[A-Z]{2}$'
+        AND UPPER(TRIM(COALESCE(fc.country_code, ''))) NOT IN ('XX', 'T1')
+      THEN UPPER(TRIM(COALESCE(fc.country_code, '')))
+      ELSE NULL
+    END AS country_code_norm,
+    NULLIF(TRIM(COALESCE(fc.country_name, '')), '') AS country_name_clean,
+    COALESCE(NULLIF(TRIM(COALESCE(fc.city, '')), ''), 'Không rõ') AS city_name,
+    COALESCE(
+      stage_config.stage->>'target_url',
+      stage_config.stage->>'direct_web_url',
+      stage_config.stage->>'direct_app_url',
+      ''
+    ) AS original_url,
+    'direct'::TEXT AS link_type,
+    TO_CHAR(timezone(p.tz, fc.clicked_at), 'YYYY-MM-DD') AS day_key,
+    CASE
+      WHEN LOWER(COALESCE(
+        stage_config.stage->>'target_url',
+        stage_config.stage->>'direct_web_url',
+        stage_config.stage->>'direct_app_url',
+        ''
+      )) ~ '(^https?://)?shp\.ee([/?#:]|$)' THEN 'shopee'
+      WHEN LOWER(COALESCE(
+        stage_config.stage->>'target_url',
+        stage_config.stage->>'direct_web_url',
+        stage_config.stage->>'direct_app_url',
+        ''
+      )) ~ '(^https?://)?([^.]+\.)*shopee\.vn([/?#:]|$)' THEN 'shopee'
+      WHEN LOWER(COALESCE(
+        stage_config.stage->>'target_url',
+        stage_config.stage->>'direct_web_url',
+        stage_config.stage->>'direct_app_url',
+        ''
+      )) ~ '(^https?://)?([^.]+\.)*tiktok\.com([/?#:]|$)' THEN 'tiktok'
+      ELSE 'generic'
+    END AS platform_key
+  FROM article_funnel_clicks fc
+  INNER JOIN article_funnels af ON af.id = fc.article_funnel_id
+  LEFT JOIN LATERAL (
+    SELECT stage
+    FROM JSONB_ARRAY_ELEMENTS(
+      CASE
+        WHEN JSONB_TYPEOF(af.config_json->'stages') = 'array'
+        THEN af.config_json->'stages'
+        ELSE '[]'::JSONB
+      END
+    ) AS stage
+    WHERE COALESCE(NULLIF(TRIM(stage->>'stage_key'), ''), '3s') =
+      COALESCE(NULLIF(TRIM(fc.stage_key), ''), '3s')
+    LIMIT 1
+  ) stage_config ON TRUE
+  CROSS JOIN params p
+  WHERE (
+    p_include_all
+    OR (p_user_id IS NOT NULL AND af.created_by_user_id = p_user_id)
+  )
+    AND (p.days = 0 OR fc.clicked_at >= p.window_start)
+),
+filtered AS (
+  SELECT * FROM standard_clicks
+  UNION ALL
+  SELECT * FROM funnel_clicks
+),
 scoped AS (
   SELECT *
   FROM (
@@ -507,7 +579,7 @@ deduped AS (
   SELECT
     scoped.*,
     LAG(clicked_at) OVER (
-      PARTITION BY link_id, visitor_ip, visitor_ua
+      PARTITION BY visitor_key, visitor_ip, visitor_ua
       ORDER BY clicked_at ASC, id ASC
     ) AS prev_clicked_at
   FROM scoped
@@ -620,6 +692,8 @@ recent_bucket_counts AS (
   GROUP BY bucket_epoch
 )
 SELECT JSONB_BUILD_OBJECT(
+  'includes_funnel_clicks',
+  TRUE,
   'total_clicks',
   (SELECT COUNT(*)::INT FROM scoped),
   'unique_clicks',
@@ -927,6 +1001,44 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.review_payment_request(BIGINT, BIGINT, TEXT, TEXT)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.review_payment_request(BIGINT, BIGINT, TEXT, TEXT)
+  TO service_role;
+
+-- Delete users and their owned workspaces atomically, avoiding FK cascade ordering conflicts.
+CREATE OR REPLACE FUNCTION public.delete_users_with_owned_workspaces(
+  p_user_ids BIGINT[]
+)
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_ids BIGINT[];
+  v_deleted_count BIGINT := 0;
+BEGIN
+  SELECT COALESCE(array_agg(DISTINCT requested_id), ARRAY[]::BIGINT[])
+  INTO v_user_ids
+  FROM unnest(COALESCE(p_user_ids, ARRAY[]::BIGINT[])) AS requested(requested_id)
+  WHERE requested_id > 0;
+
+  IF cardinality(v_user_ids) = 0 THEN
+    RETURN 0;
+  END IF;
+
+  DELETE FROM public.workspaces
+  WHERE owner_user_id = ANY(v_user_ids);
+
+  DELETE FROM public.users
+  WHERE id = ANY(v_user_ids);
+
+  GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
+  RETURN v_deleted_count;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.delete_users_with_owned_workspaces(BIGINT[])
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_users_with_owned_workspaces(BIGINT[])
   TO service_role;
 
 -- Row Level Security

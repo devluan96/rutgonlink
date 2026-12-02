@@ -2748,6 +2748,542 @@
           min-width: 0;
         }
       }
+
+      /* Embedded Creation Studio v14 */
+      body.embed-mode {
+        --studio-accent: #6847e8;
+        --studio-accent-strong: #5634cf;
+        --studio-accent-soft: rgba(104, 71, 232, 0.1);
+        --studio-paper: #ffffff;
+        --studio-soft: #f7f7fb;
+        --studio-line: #e4e3ec;
+        --studio-line-strong: #cfccde;
+        --studio-ink: #19172e;
+        --studio-muted: #6d697e;
+        background: transparent;
+        min-height: 0;
+        color: var(--studio-ink);
+      }
+
+      body.embed-mode .shell {
+        grid-template-columns: minmax(520px, 0.86fr) minmax(640px, 1.14fr);
+        gap: 16px;
+        padding: 14px;
+        align-items: start;
+      }
+
+      body.embed-mode .panel {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+      }
+
+      body.embed-mode .editor,
+      body.embed-mode .preview-wrap {
+        padding: 0;
+      }
+
+      body.embed-mode .lab-debug-panel {
+        display: none !important;
+      }
+
+      body.embed-mode .page-header,
+      html[data-theme="light"] body.embed-mode .page-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 12px;
+        padding: 16px;
+        border: 1px solid var(--studio-line);
+        border-radius: 14px;
+        background: var(--studio-paper);
+        box-shadow: none;
+      }
+
+      body.embed-mode .page-header::after {
+        display: none;
+      }
+
+      body.embed-mode .panel.editor .page-header h1,
+      html[data-theme="light"] body.embed-mode .panel.editor .page-header h1 {
+        margin: 0;
+        color: var(--studio-ink);
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+      }
+
+      body.embed-mode .panel.editor .page-header .subhead,
+      html[data-theme="light"] body.embed-mode .panel.editor .page-header .subhead {
+        max-width: 44ch;
+        margin-top: 6px;
+        color: var(--studio-muted);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+
+      body.embed-mode .embed-header-actions {
+        align-items: center;
+        padding: 0;
+      }
+
+      body.embed-mode #createDbLabBtn {
+        min-width: 112px;
+        min-height: 40px;
+        padding-inline: 16px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--studio-accent);
+        color: #fff;
+        box-shadow: none;
+      }
+
+      body.embed-mode #createDbLabBtn:hover {
+        background: var(--studio-accent-strong);
+        transform: none;
+      }
+
+      body.embed-mode .grid {
+        gap: 10px;
+        margin-top: 0;
+      }
+
+      body.embed-mode .section-card,
+      html[data-theme="light"] body.embed-mode .section-card {
+        padding: 15px;
+        border: 1px solid var(--studio-line);
+        border-radius: 14px;
+        background: var(--studio-paper);
+        box-shadow: none;
+      }
+
+      body.embed-mode .section-details {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      body.embed-mode .section-details[open],
+      html[data-theme="light"] body.embed-mode .section-details[open] {
+        background: var(--studio-paper);
+      }
+
+      body.embed-mode .section-summary,
+      html[data-theme="light"] body.embed-mode .section-summary {
+        padding: 14px 15px;
+      }
+
+      body.embed-mode .section-kicker,
+      html[data-theme="light"] body.embed-mode .section-kicker {
+        color: var(--studio-accent-strong);
+        font-size: 9px;
+        letter-spacing: 0.05em;
+      }
+
+      body.embed-mode .section-summary h2 {
+        color: var(--studio-ink);
+        font-size: 16px;
+      }
+
+      body.embed-mode .section-copy,
+      body.embed-mode .hint,
+      body.embed-mode .muted-line,
+      html[data-theme="light"] body.embed-mode .section-copy,
+      html[data-theme="light"] body.embed-mode .hint,
+      html[data-theme="light"] body.embed-mode .muted-line {
+        color: var(--studio-muted);
+        font-size: 11px;
+      }
+
+      body.embed-mode .section-toggle,
+      html[data-theme="light"] body.embed-mode .section-toggle {
+        width: 30px;
+        height: 30px;
+        border-color: var(--studio-line);
+        background: var(--studio-soft);
+        color: var(--studio-ink);
+      }
+
+      body.embed-mode .section-details[open] .section-toggle {
+        border-color: var(--studio-line-strong);
+        background: var(--studio-accent-soft);
+        color: var(--studio-accent-strong);
+      }
+
+      body.embed-mode .section-body,
+      html[data-theme="light"] body.embed-mode .section-body {
+        padding: 14px 15px 16px;
+        border-top-color: var(--studio-line);
+      }
+
+      body.embed-mode label,
+      html[data-theme="light"] body.embed-mode label {
+        color: #464257;
+        font-size: 10px;
+        font-weight: 700;
+      }
+
+      body.embed-mode input,
+      body.embed-mode select,
+      body.embed-mode textarea,
+      html[data-theme="light"] body.embed-mode input,
+      html[data-theme="light"] body.embed-mode select,
+      html[data-theme="light"] body.embed-mode textarea {
+        min-height: 40px;
+        border-color: var(--studio-line);
+        border-radius: 9px;
+        background: var(--studio-soft);
+        color: var(--studio-ink);
+        font-size: 13px;
+        box-shadow: none;
+      }
+
+      body.embed-mode input:focus,
+      body.embed-mode select:focus,
+      body.embed-mode textarea:focus,
+      html[data-theme="light"] body.embed-mode input:focus,
+      html[data-theme="light"] body.embed-mode select:focus,
+      html[data-theme="light"] body.embed-mode textarea:focus {
+        border-color: var(--studio-accent);
+        background: var(--studio-paper);
+        box-shadow: 0 0 0 3px var(--studio-accent-soft);
+      }
+
+      body.embed-mode .btn,
+      body.embed-mode .ghost-btn,
+      body.embed-mode .comment-copy-btn,
+      html[data-theme="light"] body.embed-mode .btn,
+      html[data-theme="light"] body.embed-mode .ghost-btn,
+      html[data-theme="light"] body.embed-mode .comment-copy-btn {
+        min-height: 38px;
+        border-radius: 9px;
+        box-shadow: none;
+      }
+
+      body.embed-mode .btn {
+        border-color: var(--studio-accent);
+        background: var(--studio-accent);
+        color: #fff;
+      }
+
+      body.embed-mode .ghost-btn,
+      html[data-theme="light"] body.embed-mode .ghost-btn {
+        border-color: var(--studio-line);
+        background: var(--studio-paper);
+        color: var(--studio-ink);
+      }
+
+      body.embed-mode .preview-wrap,
+      html[data-theme="light"] body.embed-mode .preview-wrap {
+        min-width: 0;
+        background: transparent;
+      }
+
+      body.embed-mode .preview-frame {
+        width: 100%;
+      }
+
+      body.embed-mode .preview-stack {
+        gap: 12px;
+      }
+
+      body.embed-mode .comment-card {
+        border-color: var(--studio-line);
+        border-radius: 14px;
+        box-shadow: none;
+      }
+
+      body.embed-mode .preview-page {
+        border: 1px solid var(--studio-line);
+        border-radius: 14px;
+        box-shadow: none;
+      }
+
+      html[data-theme="dark"] body.embed-mode {
+        --studio-paper: #171b25;
+        --studio-soft: #1e2330;
+        --studio-line: #2d3444;
+        --studio-line-strong: #414a60;
+        --studio-ink: #f1f3f8;
+        --studio-muted: #9ca6b8;
+      }
+
+      html[data-theme="dark"] body.embed-mode .page-header,
+      html[data-theme="dark"] body.embed-mode .section-card,
+      html[data-theme="dark"] body.embed-mode .section-details[open] {
+        border-color: var(--studio-line);
+        background: var(--studio-paper);
+      }
+
+      html[data-theme="dark"] body.embed-mode label {
+        color: #c8cfda;
+      }
+
+      html[data-theme="dark"] body.embed-mode input,
+      html[data-theme="dark"] body.embed-mode select,
+      html[data-theme="dark"] body.embed-mode textarea,
+      html[data-theme="dark"] body.embed-mode .ghost-btn {
+        border-color: var(--studio-line);
+        background: var(--studio-soft);
+        color: var(--studio-ink);
+      }
+
+      @media (min-width: 1181px) {
+        body.embed-mode {
+          overflow: hidden;
+        }
+
+        body.embed-mode .shell {
+          height: 100vh;
+          min-height: 0;
+          overflow: hidden;
+          align-items: stretch;
+        }
+
+        body.embed-mode .editor,
+        body.embed-mode .preview-wrap {
+          min-height: 0;
+          height: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+          scrollbar-color: var(--studio-line-strong) transparent;
+        }
+
+        body.embed-mode .editor {
+          padding-right: 6px;
+        }
+
+        body.embed-mode .preview-wrap {
+          padding-right: 6px;
+        }
+      }
+
+      @media (max-width: 1180px) {
+        body.embed-mode {
+          overflow: visible;
+        }
+
+        body.embed-mode .shell {
+          grid-template-columns: minmax(0, 1fr);
+          height: auto;
+          overflow: visible;
+        }
+
+        body.embed-mode .editor,
+        body.embed-mode .preview-wrap {
+          height: auto;
+          overflow: visible;
+        }
+      }
+
+      @media (max-width: 760px) {
+        body.embed-mode .shell {
+          gap: 12px;
+          padding: 10px;
+        }
+
+        body.embed-mode .page-header,
+        html[data-theme="light"] body.embed-mode .page-header {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 14px;
+        }
+
+        body.embed-mode .embed-header-actions,
+        body.embed-mode .embed-header-actions #workspaceActionBar,
+        body.embed-mode .embed-header-actions #workspaceActionBar .action-row.primary-actions,
+        body.embed-mode #createDbLabBtn {
+          width: 100%;
+        }
+
+        body.embed-mode #createDbLabBtn {
+          min-height: 44px;
+        }
+
+        body.embed-mode .section-card {
+          border-radius: 12px;
+        }
+
+        body.embed-mode .field-grid.two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      body.embed-mode #createDbLabBtn,
+      body.embed-mode #generatePreviewLinkBtn {
+        border-color: var(--studio-accent) !important;
+        background-color: var(--studio-accent) !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff;
+        box-shadow: none !important;
+      }
+
+      body.embed-mode #createDbLabBtn:hover,
+      body.embed-mode #generatePreviewLinkBtn:hover {
+        border-color: var(--studio-accent-strong) !important;
+        background-color: var(--studio-accent-strong) !important;
+        transform: none;
+      }
+
+      /* Source sync and primary action polish v15 */
+      body.embed-mode .page-header,
+      html[data-theme="light"] body.embed-mode .page-header {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: 14px;
+      }
+
+      body.embed-mode .embed-header-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        justify-content: stretch;
+        width: 100%;
+        align-self: stretch;
+      }
+
+      body.embed-mode .embed-header-actions #workspaceActionBar {
+        width: 100%;
+      }
+
+      body.embed-mode
+        .embed-header-actions
+        #workspaceActionBar
+        .action-row.primary-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+      }
+
+      body.embed-mode #createDbLabBtn,
+      body.embed-mode #generatePreviewLinkBtn {
+        width: 100%;
+        min-width: 0;
+      }
+
+      body.embed-mode #generatePreviewLinkBtn {
+        border-color: var(--studio-line-strong) !important;
+        background-color: var(--studio-paper) !important;
+        background-image: none !important;
+        color: var(--studio-ink) !important;
+        -webkit-text-fill-color: var(--studio-ink);
+        box-shadow: none !important;
+      }
+
+      body.embed-mode #generatePreviewLinkBtn:hover {
+        border-color: var(--studio-accent) !important;
+        background-color: var(--studio-accent-soft) !important;
+        color: var(--studio-accent-strong) !important;
+        -webkit-text-fill-color: var(--studio-accent-strong);
+        transform: none;
+      }
+
+      body.embed-mode .source-managed-note {
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 12px;
+        padding: 14px;
+        border: 1px solid var(--studio-line);
+        border-left: 3px solid var(--studio-accent);
+        border-radius: 14px;
+        background: var(--studio-paper);
+        box-shadow: none;
+      }
+
+      body.embed-mode .source-managed-mark {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border-radius: 9px;
+        background: var(--studio-accent-soft);
+        color: var(--studio-accent-strong);
+      }
+
+      body.embed-mode .source-managed-mark svg {
+        width: 17px;
+        height: 17px;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      body.embed-mode .source-managed-copy {
+        min-width: 0;
+      }
+
+      body.embed-mode .source-managed-note strong {
+        display: block;
+        color: var(--studio-ink);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0;
+      }
+
+      body.embed-mode .source-managed-note p {
+        margin-top: 3px;
+        color: var(--studio-muted);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+
+      body.embed-mode .source-managed-note .action-row {
+        margin: 0;
+      }
+
+      body.embed-mode #sourceManagedToggleBtn {
+        min-height: 36px;
+        padding: 0 12px;
+        white-space: nowrap;
+      }
+
+      body.embed-mode .source-managed-note.is-unlocked {
+        border-color: var(--studio-line-strong);
+        border-left-color: var(--studio-accent);
+        background: var(--studio-soft);
+      }
+
+      /* Keep a single visual surface around the article preview. */
+      body.embed-mode .phone,
+      html[data-theme="light"] body.embed-mode .phone,
+      html[data-theme="dark"] body.embed-mode .phone {
+        padding: 0;
+        border: 0;
+        border-radius: 14px;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      body.embed-mode .phone-screen {
+        border-radius: 14px;
+      }
+
+      @media (max-width: 420px) {
+        body.embed-mode .source-managed-note {
+          grid-template-columns: 32px minmax(0, 1fr);
+        }
+
+        body.embed-mode .source-managed-note .action-row {
+          grid-column: 2;
+        }
+
+        body.embed-mode #sourceManagedToggleBtn {
+          width: 100%;
+        }
+
+        body.embed-mode
+          .embed-header-actions
+          #workspaceActionBar
+          .action-row.primary-actions {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
     </style>
   </head>
   <body>
@@ -2952,7 +3488,14 @@
               </button>
 
               <div class="source-managed-note" id="sourceManagedNote" hidden>
-                <div>
+                <span class="source-managed-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M10 13.5l4-4" />
+                    <path d="M7.5 15.5l-1 1a3.5 3.5 0 01-5-5l3-3a3.5 3.5 0 015 0" />
+                    <path d="M16.5 8.5l1-1a3.5 3.5 0 015 5l-3 3a3.5 3.5 0 01-5 0" />
+                  </svg>
+                </span>
+                <div class="source-managed-copy">
                   <strong id="sourceManagedNoteTitle"
                     >Lab nÃ y Ä‘ang bÃ¡m theo URL nguá»“n</strong
                   >
@@ -3053,14 +3596,13 @@
                 </div>
               </details>
 
-              <details class="section-card section-details" id="linkSection" open>
+              <details class="section-card section-details" id="linkSection">
                 <summary class="section-summary">
                   <div class="section-summary-copy">
                     <div class="section-kicker">LINK ĐÍCH</div>
                     <h2>Link funnel và popup</h2>
                     <div class="section-copy">
-                      Mỗi link một hàng riêng. Dùng 3 giây mặc định, rồi tùy
-                      chọn 10 giây và 300 giây.
+                      Popup Shopee hiển thị sau 15 giây, popup TikTok sau 2 giây và có thể thêm popup 300 giây.
                     </div>
                   </div>
                   <div class="section-toggle" aria-hidden="true"></div>
@@ -3069,7 +3611,7 @@
                   <div class="field-stack" style="margin-top: 12px">
                     <div class="field">
                       <label for="baseUrlInput"
-                        >Link gốc / popup 3 giây mặc định</label
+                        >Link gốc / popup Shopee 15 giây</label
                       >
                       <div class="link-input-row">
                         <input id="baseUrlInput" type="url" />
@@ -3110,8 +3652,8 @@
                       ></div>
                       <div class="inline-switch-row">
                         <div class="inline-switch-copy">
-                          <strong id="popup3sToggleLabel">Bật popup 3 giây</strong>
-                          <span id="popup3sToggleHint">Tắt mục này để giữ link 3s nhưng không hiện popup 3 giây.</span>
+                          <strong id="popup3sToggleLabel">Bật popup Shopee 15 giây</strong>
+                          <span id="popup3sToggleHint">Tắt mục này để giữ link Shopee nhưng không hiện popup 15 giây.</span>
                         </div>
                         <label class="inline-switch" for="enablePopup3sInput">
                           <input id="enablePopup3sInput" type="checkbox" checked />
@@ -3126,12 +3668,12 @@
                       </label>
                       <input id="popup3sIosFbInput" type="url" />
                       <div class="hint">
-                        Tùy chọn. Dán riêng link Shopee <code>opaanlp</code> cho popup 3 giây để Facebook iPhone đi web-first mà vẫn giữ tracking.
+                        Tùy chọn. Dán riêng link Shopee <code>opaanlp</code> cho popup 15 giây để Facebook iPhone đi web-first mà vẫn giữ tracking.
                       </div>
                     </div>
 
                     <div class="field">
-                      <label for="popup20sInput">Popup 10 giây override</label>
+                      <label for="popup20sInput">Popup TikTok 2 giây</label>
                       <div class="link-input-row">
                         <input id="popup20sInput" type="url" />
                         <button
@@ -3195,8 +3737,7 @@
                         </button>
                       </div>
                       <div class="hint">
-                        Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng 3 giây và
-                        10 giây.
+                        Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng Shopee 15 giây và TikTok 2 giây.
                       </div>
                       <div
                         class="field-status-note"
@@ -3227,7 +3768,7 @@
                   </div>
                   <div class="field-grid two" style="margin-top: 14px">
                     <div class="field">
-                      <label for="overlayImageInput">Ảnh popup 3s</label>
+                      <label for="overlayImageInput">Ảnh popup 15s</label>
                       <input id="overlayImageInput" type="url" />
                       <div class="upload-row">
                         <button
@@ -3250,7 +3791,7 @@
                       </div>
                     </div>
                     <div class="field">
-                      <label for="overlay20sImageInput">Ảnh popup 10s</label>
+                      <label for="overlay20sImageInput">Ảnh popup TikTok 2s</label>
                       <input id="overlay20sImageInput" type="url" />
                       <div class="upload-row">
                         <button
@@ -3269,7 +3810,7 @@
                         <span
                           class="upload-status"
                           data-asset-upload-status="overlay20sImage"
-                        >Để trống nếu muốn dùng lại ảnh popup 3s.</span>
+                        >Để trống nếu muốn dùng lại ảnh popup 15s.</span>
                       </div>
                     </div>
                   </div>
@@ -3294,7 +3835,7 @@
                         <span
                           class="upload-status"
                           data-asset-upload-status="overlay300sImage"
-                        >Để trống nếu muốn dùng lại ảnh popup 3s.</span>
+                        >Để trống nếu muốn dùng lại ảnh popup 15s.</span>
                       </div>
                     </div>
                   </div>
@@ -3341,7 +3882,7 @@
 
               
               
-              <details class="section-card section-details" id="contentBlocksSection" open>
+              <details class="section-card section-details" id="contentBlocksSection">
                 <summary class="section-summary">
                   <div class="section-summary-copy">
                     <div class="section-kicker">BLOCK BÀI VIẾT</div>
@@ -3477,10 +4018,10 @@
                   </div>
                   <div class="stage-row">
                     <button class="ghost-btn" type="button" id="show3sBtn">
-                      Hiện 3 giây
+                      Hiện 15 giây
                     </button>
                     <button class="ghost-btn" type="button" id="show20sBtn">
-                      Hiện 10 giây
+                      Hiện TikTok 2 giây
                     </button>
                     <button class="ghost-btn" type="button" id="show300sBtn">
                       Hiện 300 giây
@@ -4298,18 +4839,18 @@
           }
           if (els.sourceManagedNoteTitle) {
             els.sourceManagedNoteTitle.textContent = compactMode
-              ? "Lab này đang bám theo URL nguồn"
-              : "Đang mở chỉnh sâu cho lab bám URL nguồn";
+              ? "Đang đồng bộ với URL nguồn"
+              : "Đang mở chỉnh sửa media";
           }
           if (els.sourceManagedNoteCopy) {
             els.sourceManagedNoteCopy.textContent = compactMode
-              ? "Mặc định chỉ mở các trường hay sửa: domain, URL nguồn, tiêu đề, mô tả và link funnel. Media / block nội dung được thu gọn để tránh sửa nhầm."
-              : "Anh đang ở chế độ chỉnh sâu nên phần media, block nội dung và tùy chỉnh phụ đã hiện lại. Có thể thu gọn lại bất cứ lúc nào.";
+              ? "Các trường thường dùng vẫn có thể sửa. Media và khối nội dung đang được khóa để tránh thay đổi nhầm."
+              : "Media, khối nội dung và tùy chỉnh phụ đang mở. Thu gọn lại khi hoàn tất.";
           }
           if (els.sourceManagedToggleBtn) {
             els.sourceManagedToggleBtn.textContent = compactMode
-              ? "Mở chỉnh sâu media"
-              : "Thu gọn lại";
+              ? "Mở chỉnh media"
+              : "Thu gọn";
           }
           if (slugField) {
             slugField.hidden = compactMode;
@@ -4763,20 +5304,22 @@
                 linkKicker: "Target links",
                 linkTitle: "Funnel links and popup images",
                 linkCopy:
-                  "Keep one link per row. Use 3s by default, then optional 10s and 300s.",
-                baseLabel: "Default 3s funnel link",
+                  "Keep one link per row. Show Shopee after 15s, then optional TikTok and 300s stages.",
+                baseLabel: "Shopee 15s popup link",
                 baseHint:
-                  "Autofills from your saved Shopee affiliate link. If 10s and 300s are empty, they reuse this link.",
+                  "Autofills from your saved Shopee affiliate link. If TikTok and 300s are empty, they reuse this link.",
                 baseReady: "Shopee autofill ready",
                 baseMissing: "No saved Shopee affiliate link",
-                popup20Label: "10s popup override",
+                popup20Label: "TikTok 2s popup",
                 popup20Hint: "Autofills from your saved TikTok affiliate link.",
+                popup20IosFbHint:
+                  "Optional. Paste an App Store campaign or attribution link for TikTok on iPhone in Facebook/Zalo.",
                 popup20Ready: "TikTok autofill ready",
                 popup20Missing: "No saved TikTok affiliate link",
                 copyDeepLink: "Copy app deeplink",
                 popup300Label: "300s popup override",
                 popup300Hint:
-                  "Optional. Leave empty if you only want the 3s and 10s flow.",
+                  "Optional. Leave empty if you only want the Shopee 15s and TikTok 2s flow.",
                 checkLink: "Ki?m tra link",
                 settingsTitle: "Lab settings",
                 settingsCopy:
@@ -4806,20 +5349,22 @@
                 linkKicker: "Link đích",
                 linkTitle: "Link funnel và hình popup",
                 linkCopy:
-                  "Mỗi link một hàng riêng. Dùng 3 giây mặc định, rồi tùy chọn 10 giây và 300 giây.",
-                baseLabel: "Link funnel 3 giây mặc định",
+                  "Popup Shopee hiển thị sau 15 giây, popup TikTok sau 2 giây và có thể thêm popup 300 giây.",
+                baseLabel: "Link popup Shopee 15 giây",
                 baseHint:
-                  "Tự điền từ link Shopee affiliate đã lưu. Nếu để trống ô 10 giây và 300 giây, hệ thống sẽ dùng lại link này.",
+                  "Tự điền từ link Shopee affiliate đã lưu. Nếu để trống ô TikTok và 300 giây, hệ thống sẽ dùng lại link này.",
                 baseReady: "Shopee đã sẵn sàng để tự điền",
                 baseMissing: "Chưa có link Shopee affiliate đã lưu",
-                popup20Label: "Popup 10 giây override",
+                popup20Label: "Popup TikTok 2 giây",
                 popup20Hint: "Tự điền từ link TikTok affiliate đã lưu.",
+                popup20IosFbHint:
+                  "Tùy chọn. Dán link chiến dịch App Store hoặc link tracking cho TikTok trên iPhone khi mở từ Facebook/Zalo.",
                 popup20Ready: "TikTok đã sẵn sàng để tự điền",
                 popup20Missing: "Chưa có link TikTok affiliate đã lưu",
                 copyDeepLink: "Copy deeplink app",
                 popup300Label: "Popup 300 giây override",
                 popup300Hint:
-                  "Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng 3 giây và 10 giây.",
+                  "Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng Shopee 15 giây và TikTok.",
                 checkLink: "Kiểm tra link",
                 settingsTitle: "Cài đặt lab",
                 settingsCopy:
@@ -4959,11 +5504,7 @@
 
         function syncEmbedHeight() {
           if (!embedMode || window.parent === window) return;
-          const height = Math.max(
-            document.body.scrollHeight,
-            document.documentElement.scrollHeight,
-            0,
-          );
+          const height = Math.max(document.body.scrollHeight, 0);
           let targetOrigin = "*";
           try {
             targetOrigin = new URL(document.referrer || "").origin || "*";
@@ -5021,7 +5562,7 @@
           setText(".panel.editor .eyebrow", "Chỉ dành cho admin • Sandbox");
           setText(
             ".panel.editor > .subhead",
-            "Khu dựng thử riêng cho kiểu comment Facebook -> vào bài viết -> popup 3s / 10s / 300s -> nhảy app. Trang này chỉ dành cho admin và không chạm vào luồng rút gọn hiện tại.",
+            "Khu dựng thử riêng cho kiểu comment Facebook -> vào bài viết -> popup Shopee 15s / TikTok 2s / 300s -> nhảy app. Trang này chỉ dành cho admin và không chạm vào luồng rút gọn hiện tại.",
           );
 
           const sectionTitles = document.querySelectorAll(
@@ -5065,14 +5606,14 @@
           setLabel("slugInput", "Slug bài viết");
           setLabel("titleInput", "Tiêu đề");
           setLabel("descriptionInput", "Mô tả");
-          setLabel("baseUrlInput", "Link gốc / popup 3s mặc định");
-          setText("#popup3sToggleLabel", "Bật popup 3s");
+          setLabel("baseUrlInput", "Link gốc / popup Shopee 15s");
+          setText("#popup3sToggleLabel", "Bật popup Shopee 15s");
           setText(
             "#popup3sToggleHint",
-            "Tắt mục này để giữ link 3s nhưng không hiện popup 3 giây.",
+            "Tắt mục này để giữ link Shopee nhưng không hiện popup 15 giây.",
           );
-          setLabel("overlayImageInput", "Ảnh popup 3s");
-          setLabel("overlay20sImageInput", "Ảnh popup 10s");
+          setLabel("overlayImageInput", "Ảnh popup 15s");
+          setLabel("overlay20sImageInput", "Ảnh popup TikTok 2s");
           setLabel("overlay300sImageInput", "Ảnh popup 300s");
           setLabel("shareImageInput", "Ảnh share / hero đầu bài");
           setLabel("groupLabelInput", "Nhãn dòng 1");
@@ -5103,7 +5644,7 @@
           );
           setHintNear(
             "#baseUrlInput",
-            "Đây là link đích mặc định của popup 3s. Nếu popup 10s và 300s để trống, chúng cũng sẽ dùng link này.",
+            "Đây là link đích của popup Shopee 15 giây. Nếu TikTok và popup 300 giây để trống, chúng cũng sẽ dùng link này.",
           );
 
           setText('[data-add-block="image"]', "+ Ảnh thường");
@@ -5121,8 +5662,8 @@
               "Mô phỏng 2 lớp: comment Facebook dẫn vào bài viết, rồi trong bài mới bật popup deeplink theo mốc thời gian.";
           }
           setText("#startTimersBtn", "Chạy timer");
-          setText("#show3sBtn", "Hiện 3s");
-          setText("#show20sBtn", "Hiện 10s");
+          setText("#show3sBtn", "Hiện 15s");
+          setText("#show20sBtn", "Hiện TikTok 2s");
           setText("#show300sBtn", "Hiện 300s");
           setText("#closeOverlayBtn", "Ẩn popup");
           setText(".comment-meta", "Bình luận mẫu để đặt link bài viết");
@@ -5983,7 +6524,7 @@
                   }
                   ${
                     publishedTest20sUrl
-                      ? `<button class="ghost-btn" type="button" data-copy-lab-test20-url="${escapeAttr(publishedTest20sUrl)}">Copy link test 20s</button>`
+                      ? `<button class="ghost-btn" type="button" data-copy-lab-test20-url="${escapeAttr(publishedTest20sUrl)}">Copy link test TikTok 2s</button>`
                       : ""
                   }
                   <button class="btn alt" type="button" data-open-lab="${item.id}">Sửa lab</button>
@@ -7454,14 +7995,14 @@
             overlayImage: {
               stateKey: "overlayImage",
               elementKey: "overlayImageInput",
-              pendingMessage: "Đang upload ảnh popup 3s...",
-              successMessage: "Đã tải ảnh popup 3 giây lên",
+              pendingMessage: "Đang upload ảnh popup Shopee 15 giây...",
+              successMessage: "Đã tải ảnh popup Shopee 15 giây lên",
             },
             overlay20sImage: {
               stateKey: "overlay20sImage",
               elementKey: "overlay20sImageInput",
-              pendingMessage: "Đang upload ảnh popup 10s...",
-              successMessage: "Đã tải ảnh popup 10 giây lên",
+              pendingMessage: "Đang upload ảnh popup TikTok 2 giây...",
+              successMessage: "Đã tải ảnh popup TikTok 2 giây lên",
             },
           }[assetKey];
 
@@ -7865,8 +8406,8 @@
           setText(".preview-wrap .eyebrow", "Xem trước");
           setText("#startTimersBtn", "Chạy hẹn giờ");
           setText("#closeOverlayBtn", "Ẩn popup");
-          setText("#show3sBtn", "Hiện 3 giây");
-          setText("#show20sBtn", "Hiện 10 giây");
+          setText("#show3sBtn", "Hiện 15 giây");
+          setText("#show20sBtn", "Hiện TikTok 2 giây");
           setText("#show300sBtn", "Hiện 300 giây");
           setText("#copyArticleUrlBtn", "Sao chép link comment");
           setText("#resetFeedBtn", "Đặt lại feed");
@@ -7893,14 +8434,14 @@
           setLabel("sourceImportUrlInput", "URL nguồn để lấy nhanh");
           setLabel("titleInput", "Tiêu đề");
           setLabel("descriptionInput", "Mô tả");
-          setLabel("baseUrlInput", "Link gốc / popup 3 giây mặc định");
-          setText("#popup3sToggleLabel", "Bật popup 3 giây");
+          setLabel("baseUrlInput", "Link gốc / popup Shopee 15 giây");
+          setText("#popup3sToggleLabel", "Bật popup Shopee 15 giây");
           setText(
             "#popup3sToggleHint",
-            "Tắt mục này để giữ link 3s nhưng không hiện popup 3 giây.",
+            "Tắt mục này để giữ link Shopee nhưng không hiện popup 15 giây.",
           );
-          setLabel("overlayImageInput", "Ảnh popup 3 giây");
-          setLabel("overlay20sImageInput", "Ảnh popup 10 giây");
+          setLabel("overlayImageInput", "Ảnh popup Shopee 15 giây");
+          setLabel("overlay20sImageInput", "Ảnh popup TikTok 2 giây");
           setLabel("overlay300sImageInput", "Ảnh popup 300 giây");
           setLabel("shareImageInput", "Ảnh chia sẻ / ảnh đầu bài");
           setLabel("groupLabelInput", "Nhãn dòng 1");
@@ -7923,7 +8464,7 @@
           );
           setHintNear(
             "#baseUrlInput",
-            "Đây là link đích mặc định của popup 3 giây. Nếu popup 10 giây và 300 giây để trống, chúng cũng sẽ dùng link này.",
+            "Đây là link đích của popup Shopee 15 giây. Nếu TikTok và popup 300 giây để trống, chúng cũng sẽ dùng link này.",
           );
           setHintNear(
             "#shareImageInput",
@@ -8008,8 +8549,8 @@
           setText("#copyArticleUrlBtn", "Sao chép link comment");
           setText("#startTimersBtn", "Chạy hẹn giờ");
           setText("#closeOverlayBtn", "Ẩn popup");
-          setText("#show3sBtn", "Hiện 3 giây");
-          setText("#show20sBtn", "Hiện 10 giây");
+          setText("#show3sBtn", "Hiện 15 giây");
+          setText("#show20sBtn", "Hiện TikTok 2 giây");
           setText("#show300sBtn", "Hiện 300 giây");
           setText("#resetFeedBtn", "Đặt lại feed");
           setText("#showNextBlockBtn", "Hiện thêm 1 khối");
@@ -8034,13 +8575,13 @@
           setLabel("sourceImportUrlInput", "URL nguồn để lấy nhanh");
           setLabel("titleInput", "Tiêu đề");
           setLabel("descriptionInput", "Mô tả");
-          setLabel("baseUrlInput", "Link gốc / popup 3 giây mặc định");
-          setText("#popup3sToggleLabel", "Bật popup 3 giây");
+          setLabel("baseUrlInput", "Link gốc / popup Shopee 15 giây");
+          setText("#popup3sToggleLabel", "Bật popup Shopee 15 giây");
           setText(
             "#popup3sToggleHint",
-            "Tắt mục này để giữ link 3s nhưng không hiện popup 3 giây.",
+            "Tắt mục này để giữ link Shopee nhưng không hiện popup 15 giây.",
           );
-          setLabel("popup20sInput", "Popup 10 giây override");
+          setLabel("popup20sInput", "Popup TikTok 2 giây");
           setLabel(
             "popup20sIosFbInput",
             "TikTok iPhone/Facebook App Store / tracking link",
@@ -8052,7 +8593,7 @@
           );
           setHintNear(
             "#baseUrlInput",
-            "Tự điền từ link Shopee affiliate đã lưu. Nếu để trống ô 10 giây và 300 giây, hệ thống sẽ dùng lại link này.",
+            "Tự điền từ link Shopee affiliate đã lưu. Nếu để trống ô TikTok và 300 giây, hệ thống sẽ dùng lại link này.",
           );
           setHintNear(
             "#popup20sInput",
@@ -8064,7 +8605,7 @@
           );
           setHintNear(
             "#popup300sInput",
-            "Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng 3 giây và 10 giây.",
+            "Tùy chọn. Để trống nếu bạn chỉ muốn giữ luồng Shopee 15 giây và TikTok.",
           );
         }
 
@@ -8504,12 +9045,12 @@
           resetTimers();
           closeOverlay();
           primeResolvedTargets();
-          showToast("Đã bắt đầu mô phỏng timer 3s / 10s / 300s");
+          showToast("Đã bắt đầu mô phỏng timer Shopee 15s / TikTok / 300s");
           if (shouldEnableStageOverlay("3s")) {
-            timer3s = setTimeout(() => openOverlay("3s"), 3000);
+            timer3s = setTimeout(() => openOverlay("3s"), 15000);
           }
           if (shouldEnableStageOverlay("20s")) {
-            timer20s = setTimeout(() => openOverlay("20s"), 7000);
+            timer20s = setTimeout(() => openOverlay("20s"), 2000);
           }
           if (shouldEnableStageOverlay("300s")) {
             timer300s = setTimeout(() => openOverlay("300s"), 300000);
@@ -9046,16 +9587,16 @@
               copyTestButton.dataset.copyLabTest20Url || "",
             ).trim();
             if (!testUrl) {
-              showToast("Lab này chưa có link test popup 20s");
+              showToast("Lab này chưa có link test popup TikTok 2s");
               return;
             }
             navigator.clipboard
               .writeText(testUrl)
               .then(() => {
-                showToast("Đã copy link test 20s");
+                showToast("Đã copy link test TikTok 2s");
               })
               .catch(() => {
-                showToast("Không copy được link test 20s");
+                showToast("Không copy được link test TikTok 2s");
               });
             return;
           }

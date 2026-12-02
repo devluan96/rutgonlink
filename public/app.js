@@ -195,7 +195,7 @@ const articleFunnelLabPendingOpenIdStorageKey =
   "rutgonlink-lab-pending-open-id";
 const articleFunnelLabDebugStorageKey = "rutgonlink-lab-debug";
 const articleFunnelLabSrcdocAssetUrl =
-  "/article-funnel-lab-srcdoc.js?v=20261126-vt-lab-autofill";
+  "/article-funnel-lab-srcdoc.js?v=20261129-creation-studio-v15-5";
 const linksSubtabStorageKey = "rutgonlink-links-subtab";
 let createSubtab =
   localStorage.getItem(createSubtabStorageKey) === "lab" ? "lab" : "standard";
@@ -215,7 +215,7 @@ let qrStyler = null;
 let bioConfig = null;
 let bioProfileSyncPromise = null;
 let bioProfileSyncedUserId = 0;
-let appTheme = localStorage.getItem("rutgonlink-theme") || "dark";
+let appTheme = localStorage.getItem("rutgonlink-theme") || "light";
 const appLanguageStorageKey = "rutgonlink-lang";
 let appLanguage =
   localStorage.getItem(appLanguageStorageKey) === "en" ? "en" : "vi";
@@ -478,7 +478,7 @@ const appUiTextTranslations = {
     "Xem bảng giá": "View pricing",
     "Gói Pro": "Pro plan",
     "Gói Business": "Business plan",
-    "Chưa có yêu cầu thanh toán nào gần đây.": "No recent payment requests.",
+    "Chưa có yêu cầu thanh toán nào gần đây": "No recent payment requests.",
     "Kiểm tra nhanh trạng thái tài khoản và phiên đang dùng.":
       "Quickly review your account status and active session.",
     "Họ và tên": "Full name",
@@ -1439,7 +1439,7 @@ async function saveBioConfig() {
 }
 
 function loadThemePreference() {
-  applyTheme(localStorage.getItem("rutgonlink-theme") || appTheme || "dark");
+  applyTheme(localStorage.getItem("rutgonlink-theme") || appTheme || "light");
 }
 
 function applyTheme(theme) {
@@ -1602,6 +1602,20 @@ function translateElementAttributes(element) {
   });
 }
 
+function setTranslatedAttribute(element, attribute, value) {
+  if (!element || !attribute) return;
+  let originalMap = translatedAttributeNodes.get(element);
+  if (!originalMap) {
+    originalMap = {};
+    translatedAttributeNodes.set(element, originalMap);
+  }
+  originalMap[attribute] = String(value || "");
+  const nextValue =
+    appLanguage === "en"
+      ? translateUiCoreValue(originalMap[attribute])
+      : originalMap[attribute];
+  element.setAttribute(attribute, nextValue);
+}
 function translateUiTree(root = document.body) {
   if (!root) return;
   if (root.nodeType === Node.TEXT_NODE) {
@@ -2817,13 +2831,8 @@ async function legacyPollRealtimeNotifications() {
     }
 
     if (isAdminUser() && (activePage === "admin" || notificationDropdownOpen)) {
-      const shouldIncludeRedirects =
-        adminSection === "logs" &&
-        !!document.getElementById("page-admin")?.classList.contains("active");
       const adminNotificationResponse = await fetch(
-        shouldIncludeRedirects
-          ? "/api/admin/notification-summary?include_redirects=1"
-          : "/api/admin/notification-summary",
+        "/api/admin/notification-summary",
       );
       const adminNotificationPayload = await adminNotificationResponse
         .json()
@@ -2957,6 +2966,9 @@ function updateTopbar() {
     : "—";
   syncLanguageSwitches();
   setAvatarNode("tbAvatar", user, getUserInitials(user));
+  const accountTrigger = document.getElementById("tbUser");
+  const accountLabel = `${getUserInitials(user)} ${name} Tài khoản — mở menu tài khoản`;
+  setTranslatedAttribute(accountTrigger, "aria-label", accountLabel);
   document.getElementById("tbUname").textContent = name;
   setAvatarNode("popupAvatar", user, getUserInitials(user));
   document.getElementById("popupName").textContent = name;
@@ -2986,14 +2998,14 @@ function updateTopbar() {
   if (billingPromo)
     billingPromo.textContent =
       plan === "pro" || plan === "business" || plan === "admin"
-        ? "Tài khoản của bạn đang mở đầy đủ tính năng cao cấp."
+        ? "Gói của bạn đang hoạt động và sẵn sàng sử dụng."
         : "Gói Pro mở khóa deeplink, custom OG preview và upload ảnh.";
   const billingNote = document.getElementById("billingNote");
   if (billingNote)
     billingNote.textContent =
       plan === "pro" || plan === "business" || plan === "admin"
-        ? "Bạn có thể xem lại thông tin gói, role và trạng thái ngay trong popup."
-        : "Billing nằm trong popup tài khoản để sidebar gọn hơn.";
+        ? "Bạn có thể gia hạn hoặc chuyển gói ngay tại trung tâm thanh toán."
+        : "Tạo yêu cầu nâng cấp và theo dõi trạng thái xử lý tại đây.";
   document.getElementById("profileNameInput").value = user?.name || "";
   document.getElementById("profileNameInput").disabled = !user;
   document.getElementById("saveProfileBtn").style.display = user ? "" : "none";
@@ -3012,8 +3024,8 @@ function updateTopbar() {
   document.getElementById("popupAdminBtn").style.display = canOpenSupportInbox
     ? ""
     : "none";
-  document.getElementById("popupAdminBtn").textContent =
-    role === "support" ? "Hộp thư hỗ trợ" : "Quản trị";
+  document.getElementById("popupAdminLabel").textContent =
+    role === "support" ? "Hộp thư hỗ trợ" : "Quản trị hệ thống";
 
   const isAdmin = plan === "admin" || role === "admin";
   const adminNav = document.getElementById("adminNavItem");
@@ -3054,19 +3066,24 @@ function clearUserMenuSection() {
 function toggleDropdown() {
   closeNotificationDropdown();
   const dropdown = document.getElementById("userDropdown");
+  const trigger = document.getElementById("tbUser");
   if (!dropdown) return;
   const willOpen = !dropdown.classList.contains("show");
   dropdown.classList.toggle("show", willOpen);
   dropdown.setAttribute("aria-hidden", willOpen ? "false" : "true");
+  trigger?.setAttribute("aria-expanded", willOpen ? "true" : "false");
   if (!willOpen) {
     clearUserMenuSection();
   }
 }
-function closeUserPopup() {
+function closeUserPopup({ restoreFocus = false } = {}) {
   const dropdown = document.getElementById("userDropdown");
+  const trigger = document.getElementById("tbUser");
   dropdown?.classList.remove("show");
   dropdown?.setAttribute("aria-hidden", "true");
+  trigger?.setAttribute("aria-expanded", "false");
   clearUserMenuSection();
+  if (restoreFocus) trigger?.focus();
 }
 function switchUserTab(tab, el) {
   const current = userMenuSection;
@@ -3387,6 +3404,17 @@ function syncMobileCardTableLabels(target) {
   });
 }
 
+function getPaymentStatusLabel(value) {
+  const normalized = String(value || "awaiting_payment");
+  return (
+    {
+      awaiting_payment: "Chờ chuyển khoản",
+      submitted: "Đã xác nhận",
+      approved: "Đã duyệt",
+      rejected: "Đã từ chối",
+    }[normalized] || normalized
+  );
+}
 function renderAccountBillingHistory() {
   const body = document.getElementById("accountBillingHistoryBody");
   if (!body) return;
@@ -3402,7 +3430,7 @@ function renderAccountBillingHistory() {
         <tr>
           <td>${esc(request.reference_code || `REQ-${request.id || "0"}`)}</td>
           <td>${esc(String(request.plan || "").toUpperCase() || "—")}</td>
-          <td><span class="payment-status ${esc(request.status || "awaiting_payment")}">${esc(request.status || "awaiting_payment")}</span></td>
+          <td><span class="payment-status ${esc(request.status || "awaiting_payment")}">${esc(getPaymentStatusLabel(request.status))}</span></td>
           <td>${esc(formatCurrencyVnd(request.amount || 0))}</td>
           <td>${esc(formatAdminDateTime(request.submitted_at || request.created_at))}</td>
         </tr>`,
@@ -3556,54 +3584,71 @@ function renderAffiliateShopeeSourcesManager(sourceList = null) {
         .map(
           (source, index) => `
             <div class="account-affiliate-source-row" data-affiliate-shopee-source-row data-source-id="${esc(source.id)}">
-              <input
-                type="text"
-                class="fi"
-                data-affiliate-shopee-source-label
-                placeholder="Tên account, ví dụ: Acc 1"
-                value="${esc(source.label || `Acc ${index + 1}`)}"
-                oninput="syncAffiliateShopeeDefaultInputFromRows()"
-              />
-              <input
-                type="url"
-                class="fi"
-                data-affiliate-shopee-source-url
-                placeholder="Link aff/link gốc: https://s.shopee.vn/... hoặc https://shopee.vn/..."
-                value="${esc(source.url || "")}"
-                oninput="syncAffiliateShopeeDefaultInputFromRows()"
-              />
-              <input
-                type="url"
-                class="fi"
-                data-affiliate-shopee-source-product-url
-                placeholder="Link product cho deeplink thường: https://shopee.vn/product/..."
-                value="${esc(getAffiliateShopeeSourceProductUrl(source))}"
-                oninput="syncAffiliateShopeeDefaultInputFromRows()"
-              />
-              <input
-                type="url"
-                class="fi"
-                data-affiliate-shopee-source-opaanlp-url
-                placeholder="Link opaanlp cho lab: https://shopee.vn/opaanlp/..."
-                value="${esc(source.opaanlp_url || "")}"
-              />
-              <label class="account-affiliate-source-default">
-                <input
-                  type="radio"
-                  name="accountAffiliateShopeeDefault"
-                  data-affiliate-shopee-source-default
-                  ${source.is_default ? "checked" : ""}
-                  onchange="syncAffiliateShopeeDefaultInputFromRows()"
-                />
-                <span>Mặc định</span>
-              </label>
-              <button
-                class="user-btn secondary"
-                type="button"
-                onclick="removeAffiliateShopeeSourceRow('${esc(source.id)}')"
-              >
-                Xóa
-              </button>
+              <div class="account-affiliate-source-head">
+                <label class="account-affiliate-source-name">
+                  <span>Tên nguồn</span>
+                  <input
+                    type="text"
+                    class="fi"
+                    data-affiliate-shopee-source-label
+                    placeholder="Ví dụ: Acc 1"
+                    value="${esc(source.label || `Acc ${index + 1}`)}"
+                    oninput="syncAffiliateShopeeDefaultInputFromRows()"
+                  />
+                </label>
+                <label class="account-affiliate-source-default">
+                  <input
+                    type="radio"
+                    name="accountAffiliateShopeeDefault"
+                    data-affiliate-shopee-source-default
+                    ${source.is_default ? "checked" : ""}
+                    onchange="syncAffiliateShopeeDefaultInputFromRows()"
+                  />
+                  <span>Dùng mặc định</span>
+                </label>
+                <button
+                  class="user-btn secondary account-affiliate-source-remove"
+                  type="button"
+                  aria-label="Xóa nguồn ${esc(source.label || `Acc ${index + 1}`)}"
+                  onclick="removeAffiliateShopeeSourceRow('${esc(source.id)}')"
+                >
+                  Xóa
+                </button>
+              </div>
+              <div class="account-affiliate-source-links">
+                <label>
+                  <span>Link affiliate hoặc link gốc</span>
+                  <input
+                    type="url"
+                    class="fi"
+                    data-affiliate-shopee-source-url
+                    placeholder="https://s.shopee.vn/... hoặc https://shopee.vn/..."
+                    value="${esc(source.url || "")}"
+                    oninput="syncAffiliateShopeeDefaultInputFromRows()"
+                  />
+                </label>
+                <label>
+                  <span>Link sản phẩm cho deeplink</span>
+                  <input
+                    type="url"
+                    class="fi"
+                    data-affiliate-shopee-source-product-url
+                    placeholder="https://shopee.vn/product/..."
+                    value="${esc(getAffiliateShopeeSourceProductUrl(source))}"
+                    oninput="syncAffiliateShopeeDefaultInputFromRows()"
+                  />
+                </label>
+                <label>
+                  <span>Link opaanlp cho Lab</span>
+                  <input
+                    type="url"
+                    class="fi"
+                    data-affiliate-shopee-source-opaanlp-url
+                    placeholder="https://shopee.vn/opaanlp/..."
+                    value="${esc(source.opaanlp_url || "")}"
+                  />
+                </label>
+              </div>
             </div>`,
         )
         .join("")}
@@ -3746,6 +3791,7 @@ function renderAccountPage() {
   void loadBillingData();
   renderAccountAffiliateSettings();
   renderAccountTwoFactorState();
+  syncAccountSectionView(activeAccountSection);
   void loadAccountLoginEvents();
 }
 
@@ -3754,19 +3800,72 @@ function renderPaymentPage() {
     redirectToAuth("login", "Can dang nhap de xem thanh toan.");
     return;
   }
-  setAvatarNode("paymentPageAvatar", user, "₫");
+
+  const planKey = String(user.plan || "free").toLowerCase();
+  const planDetails = {
+    free: {
+      label: "Free",
+      price: "0đ",
+      summary: "Phù hợp cho nhu cầu tạo link cơ bản",
+      target: "pro",
+    },
+    pro: {
+      label: "Pro",
+      price: "99.000đ",
+      summary: "Dành cho affiliate làm việc hằng ngày",
+      target: "pro",
+    },
+    business: {
+      label: "Business",
+      price: "299.000đ",
+      summary: "Dành cho đội nhóm và agency",
+      target: "business",
+    },
+    admin: {
+      label: "Admin",
+      price: "Nội bộ",
+      summary: "Quyền quản trị hệ thống",
+      target: "business",
+    },
+  };
+  const detail = planDetails[planKey] || planDetails.free;
+  const rank = { free: 0, pro: 1, business: 2, admin: 2 };
+  const currentRank = rank[planKey] ?? 0;
+  const paymentPage = document.getElementById("page-payment");
+  const paymentPageAvatar = document.getElementById("paymentPageAvatar");
   const paymentPageEmail = document.getElementById("paymentPageEmail");
   const paymentPagePlanChip = document.getElementById("paymentPagePlanChip");
   const paymentPageRole = document.getElementById("paymentPageRole");
+  const paymentPlanName = document.getElementById("paymentPlanName");
+  const paymentPlanPrice = document.getElementById("paymentPlanPrice");
+  const paymentPlanSummary = document.getElementById("paymentPlanSummary");
+  const billingUpgradeBtn = document.getElementById("billingUpgradeBtn");
+
+  if (paymentPage) paymentPage.dataset.currentPlan = planKey;
+  if (paymentPageAvatar) paymentPageAvatar.textContent = "₫";
   if (paymentPageEmail) {
-    paymentPageEmail.textContent = user.email || "Chua co email";
+    paymentPageEmail.textContent = user.email || "Chưa có email";
   }
   if (paymentPagePlanChip) {
-    paymentPagePlanChip.textContent = String(user.plan || "free").toUpperCase();
+    paymentPagePlanChip.textContent = detail.label.toUpperCase();
   }
   if (paymentPageRole) {
     paymentPageRole.textContent = String(user.role || "user").toUpperCase();
   }
+  if (paymentPlanName) paymentPlanName.textContent = detail.label;
+  if (paymentPlanPrice) paymentPlanPrice.textContent = detail.price;
+  if (paymentPlanSummary) paymentPlanSummary.textContent = detail.summary;
+  if (billingUpgradeBtn) {
+    billingUpgradeBtn.onclick = () => openPaymentCenter(detail.target);
+  }
+
+  document.querySelectorAll("[data-billing-tier]").forEach((item) => {
+    const tier = item.dataset.billingTier;
+    const tierRank = rank[tier] ?? 0;
+    item.classList.toggle("is-current", tier === planKey);
+    item.classList.toggle("is-reached", tierRank <= currentRank);
+  });
+
   renderAccountBillingHistory();
   void loadBillingData();
 }
@@ -4363,10 +4462,7 @@ async function deleteAccount() {
 }
 
 function scrollAccountToSecurity() {
-  document.getElementById("accountSecuritySection")?.scrollIntoView({
-    behavior: "smooth",
-    block: "start",
-  });
+  scrollToAccountSection("security");
 }
 
 async function startTwoFactorSetup() {
@@ -4798,6 +4894,22 @@ function renderAdminPayments() {
   if (!body) return;
   const filteredPayments = getFilteredAdminPayments();
   if (countEl) countEl.textContent = filteredPayments.length;
+  const paymentSummary = adminPayments.reduce(
+    (summary, payment) => {
+      const status = String(payment?.status || "");
+      if (status === "submitted") summary.submitted += 1;
+      else if (status === "awaiting_payment") summary.awaiting += 1;
+      else if (["approved", "rejected"].includes(status)) summary.resolved += 1;
+      return summary;
+    },
+    { submitted: 0, awaiting: 0, resolved: 0 },
+  );
+  const submittedEl = document.getElementById("adPaymentSubmitted");
+  const awaitingEl = document.getElementById("adPaymentAwaiting");
+  const resolvedEl = document.getElementById("adPaymentResolved");
+  if (submittedEl) submittedEl.textContent = paymentSummary.submitted.toLocaleString("vi-VN");
+  if (awaitingEl) awaitingEl.textContent = paymentSummary.awaiting.toLocaleString("vi-VN");
+  if (resolvedEl) resolvedEl.textContent = paymentSummary.resolved.toLocaleString("vi-VN");
   const pagination = paginateAdminRows(filteredPayments, adminPaymentPage);
   adminPaymentPage = pagination.page;
   if (!pagination.total) {
@@ -4826,11 +4938,11 @@ function renderAdminPayments() {
             </td>
             <td>${esc(String(request.plan || "").toUpperCase())}</td>
             <td>${esc(formatCurrencyVnd(request.amount))}</td>
-            <td><span class="payment-status ${esc(request.status || "awaiting_payment")}">${esc(request.status || "awaiting_payment")}</span></td>
+            <td><span class="payment-status ${esc(request.status || "awaiting_payment")}">${esc(getPaymentStatusLabel(request.status))}</span></td>
             <td>${esc(formatAdminDateTime(request.submitted_at || request.created_at))}</td>
             <td class="td-orig" title="${esc(request.payer_note || request.admin_note || "")}">${esc(request.payer_note || request.transfer_note || "—")}</td>
             <td class="td-actions" style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn-cp" type="button" onclick="reviewAdminPayment(${request.id},'approved')" ${canApprove ? "" : 'disabled title="Chỉ duyệt yêu cầu đã xác nhận thanh toán"'}>Duyệt</button>
+              <button class="btn-cp admin-payment-approve" type="button" onclick="reviewAdminPayment(${request.id},'approved')" ${canApprove ? "" : 'disabled title="Chỉ duyệt yêu cầu đã xác nhận thanh toán"'}>Duyệt</button>
               <button class="btn-del" type="button" onclick="reviewAdminPayment(${request.id},'rejected')" ${canReject ? "" : 'disabled title="Yêu cầu đã được xử lý"'}>Từ chối</button>
             </td>
           </tr>`;
@@ -4901,7 +5013,7 @@ async function reviewAdminPayment(requestId, status) {
 
 function syncAdminSectionUI() {
   const availableSections = isAdminUser()
-    ? new Set(["overview", "users", "payments", "system", "logs"])
+    ? new Set(["overview", "users", "payments", "system"])
     : new Set();
   if (!availableSections.has(adminSection)) {
     adminSection = availableSections.has("overview") ? "overview" : "";
@@ -4965,10 +5077,6 @@ function renderAdminOverview(payload = {}) {
     Number(cards.pending_payments || 0).toLocaleString(),
   );
   setText(
-    "adTotalClicksSub",
-    `Tổng raw click: ${Number(health.total_raw_clicks || payload.totalClicks || 0).toLocaleString()}`,
-  );
-  setText(
     "adAwaitingPaymentsSub",
     `Đang chờ chuyển khoản: ${Number(health.awaiting_payments || 0).toLocaleString()}`,
   );
@@ -4997,13 +5105,6 @@ function renderAdminOverview(payload = {}) {
     "adHealthApprovedRevenueMonth",
     formatCurrencyVnd(Number(health.approved_revenue_month || 0)),
   );
-  setText(
-    "adHealthClicksToday",
-    `${Number(health.raw_clicks_today || 0).toLocaleString()} / ${Number(
-      health.unique_clicks_today || 0,
-    ).toLocaleString()}`,
-  );
-
   const actionWrap = document.getElementById("adminOverviewActionList");
   if (actionWrap) {
     actionWrap.innerHTML = actions.length
@@ -5020,37 +5121,6 @@ function renderAdminOverview(payload = {}) {
       : '<div class="admin-overview-empty">Chưa có cảnh báo nào cần xử lý ngay.</div>';
   }
 
-  const planWrap = document.getElementById("adminOverviewPlanList");
-  if (planWrap) {
-    planWrap.innerHTML = plans.length
-      ? plans
-          .map(
-            (item) => `<div class="admin-plan-chip">
-              <strong>${esc(item.label || item.key || "Plan")}</strong>
-              <span>${Number(item.count || 0).toLocaleString()} user</span>
-            </div>`,
-          )
-          .join("")
-      : '<div class="admin-overview-empty">Chưa có dữ liệu gói người dùng.</div>';
-  }
-
-  const topLinksWrap = document.getElementById("adminOverviewTopLinks");
-  if (topLinksWrap) {
-    topLinksWrap.innerHTML = topLinks.length
-      ? topLinks
-          .map(
-            (item) => `<div class="admin-top-link-item">
-              <div class="admin-top-link-meta">
-                <strong class="admin-top-link-code">${esc(item.short_code || "link")}</strong>
-                <span class="admin-top-link-type">${esc(item.link_type || "direct")}</span>
-              </div>
-              <span class="admin-top-link-url">${esc(item.original_url || "—")}</span>
-              <strong>${Number(item.clicks || 0).toLocaleString()} click</strong>
-            </div>`,
-          )
-          .join("")
-      : '<div class="admin-overview-empty">Chưa có link nào đủ dữ liệu click.</div>';
-  }
   adminOverviewTrendPayload = overview.trends || null;
   renderAdminOverviewTrend();
 }
@@ -5071,13 +5141,11 @@ function renderAdminOverviewTrend() {
   const trend = adminOverviewTrendPayload || {};
   const labels = Array.isArray(trend.labels) ? trend.labels : [];
   const users = Array.isArray(trend.users) ? trend.users : [];
-  const clicks = Array.isArray(trend.clicks) ? trend.clicks : [];
   const payments = Array.isArray(trend.payments) ? trend.payments : [];
   const visibleDays = adminOverviewRangeDays === 30 ? 30 : 7;
   const startAt = Math.max(labels.length - visibleDays, 0);
   const visibleLabels = labels.slice(startAt);
   const userSeries = users.slice(startAt);
-  const clickSeries = clicks.slice(startAt);
   const paymentSeries = payments.slice(startAt);
 
   document
@@ -5093,7 +5161,6 @@ function renderAdminOverviewTrend() {
       arr.reduce((total, value) => total + Number(value || 0), 0);
     meta.innerHTML = [
       `User mới: ${sum(userSeries).toLocaleString("vi-VN")}`,
-      `Click unique: ${sum(clickSeries).toLocaleString("vi-VN")}`,
       `Thanh toán: ${sum(paymentSeries).toLocaleString("vi-VN")}`,
     ]
       .map((text) => `<span>${esc(text)}</span>`)
@@ -5111,17 +5178,6 @@ function renderAdminOverviewTrend() {
           data: userSeries,
           borderColor: "#8b5cf6",
           backgroundColor: "rgba(139, 92, 246, 0.14)",
-          tension: 0.35,
-          fill: false,
-          pointRadius: 3,
-          pointHoverRadius: 4,
-          borderWidth: 2,
-        },
-        {
-          label: "Click unique",
-          data: clickSeries,
-          borderColor: "#22c55e",
-          backgroundColor: "rgba(34, 197, 94, 0.14)",
           tension: 0.35,
           fill: false,
           pointRadius: 3,
@@ -5218,6 +5274,9 @@ function updateTopbar() {
     : "—";
   syncLanguageSwitches();
   setAvatarNode("tbAvatar", user, getUserInitials(user));
+  const accountTrigger = document.getElementById("tbUser");
+  const accountLabel = `${getUserInitials(user)} ${name} Tài khoản — mở menu tài khoản`;
+  setTranslatedAttribute(accountTrigger, "aria-label", accountLabel);
   document.getElementById("tbUname").textContent = name;
   setAvatarNode("popupAvatar", user, getUserInitials(user));
   document.getElementById("popupName").textContent = name;
@@ -5254,15 +5313,15 @@ function updateTopbar() {
   if (billingPromo) {
     billingPromo.textContent =
       plan === "pro" || plan === "business" || plan === "admin"
-        ? "Tài khoản của bạn đang mở đầy đủ tính năng cao cấp."
+        ? "Gói của bạn đang hoạt động và sẵn sàng sử dụng."
         : "Gói Pro mở khóa deeplink, custom OG preview và upload ảnh.";
   }
   const billingNote = document.getElementById("billingNote");
   if (billingNote) {
     billingNote.textContent =
       plan === "pro" || plan === "business" || plan === "admin"
-        ? "Bạn có thể mở modal thanh toán để gia hạn hoặc đổi sang gói khác ngay trong popup."
-        : "Mở modal thanh toán để quét QR, chuyển khoản và gửi xác nhận cho admin duyệt.";
+        ? "Bạn có thể gia hạn hoặc chuyển gói ngay tại trung tâm thanh toán."
+        : "Tạo yêu cầu nâng cấp, quét QR và gửi xác nhận chuyển khoản.";
   }
   const latestRequest = Array.isArray(billingRequests)
     ? billingRequests[0]
@@ -5271,7 +5330,7 @@ function updateTopbar() {
   if (billingRequestStatus) {
     billingRequestStatus.textContent = latestRequest
       ? `Yêu cầu gần nhất: ${String(latestRequest.plan || "").toUpperCase()} • ${latestRequest.status || "awaiting_payment"} • ${formatAdminDateTime(latestRequest.submitted_at || latestRequest.created_at)}`
-      : "Chưa có yêu cầu thanh toán nào gần đây.";
+      : "Chưa có yêu cầu thanh toán nào gần đây";
   }
   const profileHint = document.getElementById("profileHint");
   if (profileHint) {
@@ -5298,8 +5357,8 @@ function updateTopbar() {
   document.getElementById("popupAdminBtn").style.display = canOpenSupportInbox
     ? ""
     : "none";
-  document.getElementById("popupAdminBtn").textContent =
-    role === "support" ? "Hộp thư hỗ trợ" : "Quản trị";
+  document.getElementById("popupAdminLabel").textContent =
+    role === "support" ? "Hộp thư hỗ trợ" : "Quản trị hệ thống";
   const isAdmin = plan === "admin" || role === "admin";
   const adminNav = document.getElementById("adminNavItem");
   if (adminNav) {
@@ -5319,6 +5378,13 @@ function updateTopbar() {
     renderAccountPage();
   }
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const dropdown = document.getElementById("userDropdown");
+  if (!dropdown?.classList.contains("show")) return;
+  closeUserPopup({ restoreFocus: true });
+});
 
 document.addEventListener("click", (e) => {
   const userToggle = document.getElementById("tbUser");
@@ -5362,10 +5428,12 @@ window.addEventListener("message", (event) => {
   if (!frameId) return;
   const frame = document.getElementById(frameId);
   if (!frame) return;
-  const nextHeight = Math.max(
-    Number(data.height || 0),
-    frameId === "createLabIframe" ? 980 : 760,
-  );
+  const nextHeight = Math.ceil(
+    Math.max(
+      Number(data.height || 0),
+      frameId === "createLabIframe" ? 980 : 760,
+    ),
+  ) + 4;
   frame.style.height = `${nextHeight}px`;
 });
 
@@ -5430,6 +5498,67 @@ function getSidebarNavItem(page) {
   return document.querySelector(`.sitem[onclick*="navigate('${page}'"]`);
 }
 
+function setNavigationLinkCount(value) {
+  const badge = document.getElementById("navCount");
+  if (!badge) return;
+  const count = Math.max(0, Number(value) || 0);
+  badge.textContent = count.toLocaleString();
+  badge.hidden = count === 0;
+}
+
+function syncPrimaryNavigationState(page) {
+  document.querySelectorAll("[data-app-tab]").forEach((tab) => {
+    const isActive = tab.dataset.appTab === page;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", isActive ? "true" : "false");
+    tab.tabIndex = isActive ? 0 : -1;
+  });
+}
+
+function animatePageEntry(pageElement) {
+  if (!pageElement) return;
+  pageElement.classList.remove("page-entering");
+  void pageElement.offsetWidth;
+  pageElement.classList.add("page-entering");
+  window.setTimeout(() => pageElement.classList.remove("page-entering"), 460);
+}
+
+function renderDashboardCalendar() {
+  const mount = document.getElementById("dashboardCalendar");
+  const title = document.getElementById("dashboardCalendarTitle");
+  if (!mount || !title) return;
+  const today = new Date();
+  const dateLabel = document.getElementById("dashboardDateLabel");
+  if (dateLabel) {
+    dateLabel.textContent = new Intl.DateTimeFormat("vi-VN", {
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit",
+    }).format(today);
+  }
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const leadingDays = (firstDay.getDay() + 6) % 7;
+  title.textContent = new Intl.DateTimeFormat("vi-VN", {
+    month: "long",
+    year: "numeric",
+  }).format(firstDay);
+  const weekdayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const cells = weekdayLabels.map((label) => `<span class="calendar-weekday">${label}</span>`);
+  for (let index = 0; index < leadingDays; index += 1) {
+    cells.push('<span class="calendar-day is-empty" aria-hidden="true"></span>');
+  }
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const isToday = day === today.getDate();
+    cells.push(
+      `<span class="calendar-day${isToday ? " is-today" : ""}"${isToday ? ' aria-current="date"' : ""}>${day}</span>`,
+    );
+  }
+  mount.innerHTML = cells.join("");
+}
+
 function navigate(page, el) {
   const requestedPage = page;
   if (page === "admin") {
@@ -5447,8 +5576,11 @@ function navigate(page, el) {
   document
     .querySelectorAll(".sitem")
     .forEach((s) => s.classList.remove("active"));
-  document.getElementById("page-" + page)?.classList.add("active");
+  const nextPage = document.getElementById("page-" + page);
+  nextPage?.classList.add("active");
+  animatePageEntry(nextPage);
   if (el) el.classList.add("active");
+  syncPrimaryNavigationState(page);
   if (page === "links") applyLinkFilters();
   if (page === "create") syncCreateSubtabUI();
   if (page === "links") syncLinksSubtabUI();
@@ -5463,6 +5595,7 @@ function navigate(page, el) {
   }
   if (page === "stats") renderStatsPage();
   if (page === "dashboard") {
+    renderDashboardCalendar();
     void loadDashboardData({ preferCache: true });
   } else if (page === "links") {
     void loadLinksData({ preferCache: true });
@@ -5512,11 +5645,65 @@ function scrollToAccountSection(section = "profile") {
   activeAccountSection = String(section || "profile")
     .trim()
     .toLowerCase();
+  syncAccountSectionView(activeAccountSection);
   const target = document.getElementById(
     resolveAccountSectionId(activeAccountSection),
   );
   if (!target) return;
   target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function syncAccountSectionView(section = "profile") {
+  const requested = String(section || "").toLowerCase();
+  const normalized = ["profile", "security", "settings", "danger"].includes(
+    requested,
+  )
+    ? requested
+    : "profile";
+  activeAccountSection = normalized;
+
+  const page = document.getElementById("page-account");
+  if (!page) return;
+  page.dataset.accountView = normalized;
+
+  const visibleSections = {
+    profile: new Set(["accountProfileSection"]),
+    security: new Set([
+      "accountSecuritySection",
+      "accountDevicesSection",
+      "accountSessionSection",
+    ]),
+    settings: new Set(["accountSettingsSection"]),
+    danger: new Set(["accountDangerSection"]),
+  }[normalized];
+
+  [
+    "accountProfileSection",
+    "accountSecuritySection",
+    "accountSettingsSection",
+    "accountDevicesSection",
+    "accountSessionSection",
+    "accountDangerSection",
+  ].forEach((id) => {
+    const panel = document.getElementById(id);
+    if (panel) panel.hidden = !visibleSections.has(id);
+  });
+
+  const primaryGrid = document.getElementById("accountPrimaryGrid");
+  const dangerGrid = document.getElementById("accountDangerGrid");
+  if (primaryGrid) {
+    primaryGrid.hidden = !["profile", "security"].includes(normalized);
+  }
+  if (dangerGrid) {
+    dangerGrid.hidden = !["security", "danger"].includes(normalized);
+  }
+
+  page.querySelectorAll("[data-account-section]").forEach((button) => {
+    const isActive = button.dataset.accountSection === normalized;
+    button.classList.toggle("active", isActive);
+    if (isActive) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
 }
 
 function openPaymentPage() {
@@ -5595,7 +5782,7 @@ function syncAffiliatePresetActionState(containerId = "", platform = "") {
   if (checkBtn) {
     const pending = !!accountAffiliateHealth[normalized]?.pending;
     checkBtn.disabled = pending;
-    checkBtn.textContent = pending ? "Đang check..." : "Check";
+    checkBtn.textContent = pending ? "Đang kiểm tra..." : "Kiểm tra";
   }
 }
 
@@ -5645,7 +5832,7 @@ function buildAffiliatePresetMarkup(containerId) {
           <strong>Link affiliate đã lưu</strong>
           <span>Chọn nhanh để đổ vào form, không cần dán lại mỗi lần.</span>
         </div>
-        <button class="btn-cp" type="button" onclick="openAccountSection('settings')">Chỉnh preset</button>
+        <button class="btn-cp affiliate-preset-edit" type="button" onclick="openAccountSection('settings')">Chỉnh preset</button>
       </div>
       <div class="affiliate-preset-grid">
         ${availablePresets
@@ -5657,7 +5844,10 @@ function buildAffiliatePresetMarkup(containerId) {
             return `
               <div class="affiliate-preset-card">
                 <div class="affiliate-preset-copy">
-                  <b>${esc(preset.label)}</b>
+                  <div class="affiliate-preset-title">
+                    <b>${esc(preset.label)}</b>
+                    <span class="affiliate-preset-status ${health.tone}" id="${containerId}_presetStatus_${preset.key}">${esc(health.label)}</span>
+                  </div>
                   ${
                     isShopee && shopeeSources.length > 1
                       ? `<label class="affiliate-preset-select-label" for="${containerId}_presetSelect_shopee">Nguồn aff Shopee</label>
@@ -5671,12 +5861,11 @@ function buildAffiliatePresetMarkup(containerId) {
                          </select>`
                       : ""
                   }
-                  <span id="${containerId}_presetUrl_${preset.key}" title="${esc(preset.url)}">${esc(preset.url)}</span>
+                  <span class="affiliate-preset-url" id="${containerId}_presetUrl_${preset.key}" title="${esc(preset.url)}">${esc(preset.url)}</span>
                 </div>
                 <div class="affiliate-preset-actions">
-                  <span class="affiliate-preset-status ${health.tone}" id="${containerId}_presetStatus_${preset.key}">${esc(health.label)}</span>
-                  <button class="btn-cp" type="button" id="${containerId}_presetUse_${preset.key}" onclick="useAffiliatePreset('${containerId}','${preset.key}')" ${usable ? "" : "disabled"}>Dùng link</button>
-                  <button class="btn-cp" type="button" id="${containerId}_presetCheck_${preset.key}" onclick="checkAffiliatePreset('${preset.key}','${containerId}')" ${pending ? "disabled" : ""}>${pending ? "Đang check..." : "Check"}</button>
+                  <button class="btn-cp affiliate-preset-use" type="button" id="${containerId}_presetUse_${preset.key}" onclick="useAffiliatePreset('${containerId}','${preset.key}')" ${usable ? "" : "disabled"}>Dùng link</button>
+                  <button class="btn-cp affiliate-preset-check" type="button" id="${containerId}_presetCheck_${preset.key}" onclick="checkAffiliatePreset('${preset.key}','${containerId}')" ${pending ? "disabled" : ""}>${pending ? "Đang kiểm tra..." : "Kiểm tra"}</button>
                 </div>
               </div>`;
           })
@@ -5818,16 +6007,16 @@ const labSharedImageFieldConfig = {
     fileInputId: "labSharedOverlayImageFileInput",
     statusId: "labSharedOverlayImageStatus",
     buttonId: "labSharedOverlayImagePickerBtn",
-    pendingMessage: "Đang upload ảnh popup 3 giây...",
-    successMessage: "Đã tải ảnh popup 3 giây lên",
+    pendingMessage: "Đang upload ảnh popup Shopee 15 giây...",
+    successMessage: "Đã tải ảnh popup Shopee 15 giây lên",
   },
   overlay20sImage: {
     inputId: "labSharedOverlay20ImageInput",
     fileInputId: "labSharedOverlay20ImageFileInput",
     statusId: "labSharedOverlay20ImageStatus",
     buttonId: "labSharedOverlay20ImagePickerBtn",
-    pendingMessage: "Đang upload ảnh popup 20 giây...",
-    successMessage: "Đã tải ảnh popup 20 giây lên",
+    pendingMessage: "Đang upload ảnh popup TikTok 2 giây...",
+    successMessage: "Đã tải ảnh popup TikTok 2 giây lên",
   },
   overlay300sImage: {
     inputId: "labSharedOverlay300ImageInput",
@@ -6136,8 +6325,8 @@ function openLabSharedSettingsModal(frameId = "createLabIframe") {
   Object.keys(labSharedImageFieldConfig).forEach((assetKey) => {
     const statusDefaults = {
       overlayImage: "Có thể dán URL hoặc chọn ảnh từ máy.",
-      overlay20sImage: "Để trống nếu muốn dùng lại ảnh popup 3 giây.",
-      overlay300sImage: "Để trống nếu muốn dùng lại ảnh popup 3 giây.",
+      overlay20sImage: "Để trống nếu muốn dùng lại ảnh popup Shopee 15 giây.",
+      overlay300sImage: "Để trống nếu muốn dùng lại ảnh popup Shopee 15 giây.",
     };
     setLabSharedImageStatus(assetKey, statusDefaults[assetKey] || "");
   });
@@ -6357,7 +6546,7 @@ function renderForm(containerId) {
           <div class="res-dl" id="${containerId}_resdl" style="display:none"></div>
         </div>
         <div class="res-side">
-          <div class="res-lbl">✅ Link rút gọn của bạn</div>
+          <div class="res-lbl">Link rút gọn của bạn</div>
           <button class="btn-cp" id="${containerId}_cpbtn" onclick="copyResult('${containerId}')">Sao chép</button>
         </div>
       </div>
@@ -6365,7 +6554,7 @@ function renderForm(containerId) {
 
   c.innerHTML = `
   <div class="sf-card">
-    <div class="tool-kicker">Link builder</div>
+    <div class="tool-kicker">Trình tạo liên kết</div>
     <div class="tool-head create-form-head">
       <div>
         <h3>Tạo link thông minh</h3>
@@ -6382,7 +6571,7 @@ function renderForm(containerId) {
             placeholder="Dán link Shopee, TikTok hoặc bất kỳ URL nào..."
             autocomplete="off" spellcheck="false"/>
           <button class="btn-go" id="${containerId}_btn" onclick="doShorten('${containerId}')">
-            ⚡ Rút gọn
+            Rút gọn
           </button>
         </div>
         <div class="url-inline-hint" id="${containerId}_urlhint"></div>
@@ -6407,8 +6596,8 @@ function renderForm(containerId) {
         <div style="margin-bottom:12px">
           <label class="fl" style="margin-bottom:4px">Kiểu link</label>
           <select class="fi" id="${containerId}_ltype" onchange="onLinkTypeChange('${containerId}')">
-            <option value="direct">🔗 Trực tiếp</option>
-            <option value="deeplink">📱 Deeplink App</option>
+            <option value="direct">Trực tiếp</option>
+            <option value="deeplink">Deeplink App</option>
             <option value="video">🎬 Video Overlay</option>
           </select>
         </div>
@@ -6448,7 +6637,7 @@ function renderForm(containerId) {
                   <button type="button" onclick="extractThumbFromUrl('${containerId}')"
                     style="padding:0 10px;background:var(--bg4);border:1px solid var(--border);border-radius:7px;
                            color:var(--text2);font-size:11px;cursor:pointer;white-space:nowrap"
-                    title="Lấy thumbnail tự động">🖼️ Thumb</button>
+                    title="Lấy thumbnail tự động">Lấy ảnh</button>
                 </div>
               </div>
               <div>
@@ -6480,7 +6669,7 @@ function renderForm(containerId) {
           <div style="margin-top:8px;padding:6px 10px;background:rgba(59,130,246,.07);border-radius:6px;
                       font-size:11px;color:var(--text2)">
             💡 Video autoplay → popup 3s → popup 5s chồng lớp → popup 300s → user bấm popup trên cùng để mở App Shopee/TikTok.<br/>
-            ✏️ Tiêu đề, mô tả và ảnh preview nhập ở phần <strong>Preview khi share</strong> bên dưới.
+            Tiêu đề, mô tả và ảnh preview nhập ở phần <strong>Preview khi share</strong> bên dưới.
           </div>
           <div class="create-ai-hint" id="${containerId}_aihint"></div>
         </div>
@@ -6503,7 +6692,7 @@ function renderForm(containerId) {
           !canOg
             ? `
           <div style="text-align:center;padding:12px;color:var(--text3);font-size:13px">
-            🔒 Yêu cầu gói <strong style="color:var(--brand)">Pro</strong>.
+            Yêu cầu gói <strong style="color:var(--brand)">Pro</strong>.
             <span style="color:var(--brand);cursor:pointer;text-decoration:underline" onclick="navigate('payment')">Nâng cấp →</span>
           </div>`
             : `
@@ -6559,7 +6748,7 @@ function renderForm(containerId) {
                 <div id="${containerId}_ogph"
                   style="height:60px;background:linear-gradient(135deg,rgba(59,130,246,.06),rgba(139,92,246,.06));
                          display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text3)">
-                  🖼️ Preview ảnh
+                  Xem trước ảnh
                 </div>
                 <img id="${containerId}_ogprevimg" src="" alt=""
                   style="width:100%;height:60px;object-fit:cover;display:none"/>
@@ -9236,7 +9425,7 @@ function onVideoUrlInput(cid) {
   }
 }
 
-// Nút "🖼️ Thumb" – extract thumb theo URL hiện tại
+// Nút "Lấy ảnh" – extract thumb theo URL hiện tại
 async function extractThumbFromUrl(cid) {
   const url = document.getElementById(cid + "_videourl")?.value.trim() || "";
   if (!url) {
@@ -9570,8 +9759,9 @@ async function doShorten(cid, confirmAffiliate = false) {
     // Show result
     document.getElementById(`${cid}_resurl`).textContent = data.short_url;
     document.getElementById(`${cid}_resurl`).href = data.short_url;
-    document.getElementById(`${cid}_resmeta`).textContent =
-      "→ " + data.original_url;
+    const resultMetaEl = document.getElementById(`${cid}_resmeta`);
+    resultMetaEl.textContent = "→ " + data.original_url;
+    resultMetaEl.title = data.original_url;
     const dlEl = document.getElementById(`${cid}_resdl`);
     if (link_type === "video") {
       dlEl.style.display = "flex";
@@ -9955,8 +10145,7 @@ async function loadLinksData({
   );
   const totalLinks =
     Number(payload?.totalLinks || standardLinks.length || 0) + linkLabs.length;
-  const navCount = document.getElementById("navCount");
-  if (navCount) navCount.textContent = totalLinks.toLocaleString();
+  setNavigationLinkCount(totalLinks);
   const countLabel = document.getElementById("linkCountLabel");
   if (countLabel) countLabel.textContent = totalLinks.toLocaleString();
   renderLinksOverview();
@@ -10099,15 +10288,11 @@ async function loadData(prefetched = null, options = {}) {
     if (document.getElementById("stClicksToday"))
       document.getElementById("stClicksToday").textContent =
         displayClicksToday.toLocaleString();
-    if (document.getElementById("stTotalLinks"))
-      document.getElementById("stTotalLinks").textContent = (
-        d.totalLinks || 0
-      ).toLocaleString();
     if (document.getElementById("stLinksToday"))
       document.getElementById("stLinksToday").textContent = (
         d.linksToday || 0
       ).toLocaleString();
-    document.getElementById("navCount").textContent = d.totalLinks || 0;
+    setNavigationLinkCount(d.totalLinks || 0);
     document.getElementById("linkCountLabel").textContent = d.totalLinks || 0;
     const dashboardPlatformMetrics = getDashboardPlatformMetrics();
     document.getElementById("dClicksSub").textContent =
@@ -10247,17 +10432,12 @@ loadData = async function loadDataWithRange(prefetched = null, options = {}) {
         recentWindowDays === 1 ? displayRawClicksToday : displayClicksToday,
       ).toLocaleString();
     }
-    if (document.getElementById("stTotalLinks")) {
-      document.getElementById("stTotalLinks").textContent = (
-        d.totalLinks || 0
-      ).toLocaleString();
-    }
     if (document.getElementById("stLinksToday")) {
       document.getElementById("stLinksToday").textContent = (
         d.linksToday || 0
       ).toLocaleString();
     }
-    document.getElementById("navCount").textContent = d.totalLinks || 0;
+    setNavigationLinkCount(d.totalLinks || 0);
     document.getElementById("linkCountLabel").textContent = d.totalLinks || 0;
 
     const dashboardPlatformMetrics = getDashboardPlatformMetrics();
@@ -10382,7 +10562,10 @@ function renderActivity(arr, id) {
   const el = document.getElementById(id);
   if (!el) return;
   if (!arr.length) {
-    el.innerHTML = '<div class="act-empty">Chưa có hoạt động nào</div>';
+    el.innerHTML = `<div class="act-empty">
+      <span>Chưa có hoạt động hôm nay.</span>
+      <button type="button" onclick="navigate('create')">Tạo liên kết đầu tiên</button>
+    </div>`;
     return;
   }
   const icons = { shopee: "🛒", tiktok: "🎵", generic: "🔗" };
@@ -10465,8 +10648,8 @@ function renderTable(arr) {
       <td style="color:var(--text3)">${date}</td>
       <td class="td-actions" style="display:flex;gap:5px">
         <button class="btn-cp" onclick="copyClip('${l.short_url || ""}')">📋</button>
-        <button class="btn-cp" onclick="openEditModal(${l.id})" style="color:var(--brand)" title="Chỉnh sửa">✏️</button>
-        <button class="btn-cp" onclick="deleteMyLink(${l.id},'${(l.short_url || "").replace(/^https?:\/\//, "")}')" style="color:var(--red);border-color:rgba(239,68,68,.2)" title="Xóa">🗑️</button>
+        <button class="btn-cp" onclick="openEditModal(${l.id})" style="color:var(--brand)" title="Chỉnh sửa" aria-label="Chỉnh sửa liên kết">✏️</button>
+        <button class="btn-cp" onclick="deleteMyLink(${l.id},'${(l.short_url || "").replace(/^https?:\/\//, "")}')" style="color:var(--red);border-color:rgba(239,68,68,.2)" title="Xóa" aria-label="Xóa liên kết">🗑️</button>
       </td>
     </tr>`;
     })
@@ -10675,23 +10858,16 @@ function renderTable(arr) {
         <td style="font-weight:700;color:var(--text)">${Number(link?.clicks || 0).toLocaleString()}</td>
         <td style="color:var(--text3)">${date || "—"}</td>
         <td class="td-actions links-actions"><div class="links-actions-grid">
-          <button class="btn-cp" onclick="copyClip('${shortUrl}')" title="Copy link">📋</button>
+          <button class="btn-cp link-copy-primary" onclick="copyClip('${shortUrl}')" title="Copy link" aria-label="Sao chép link">📋</button>
           ${
             isLab
-              ? link?.published_test_20s_url
-                ? `<button class="btn-cp" onclick="copyClip('${link.published_test_20s_url}')" title="Copy link test 20s">20s</button>`
-                : `<button class="btn-cp" disabled title="Chưa có link test 20s">20s</button>`
-              : `<button class="btn-cp" onclick="openEditModal(${linkId})" style="color:var(--brand)" title="Chỉnh sửa">✏️</button>`
+              ? `<button class="btn-cp" onclick="openExistingLabInCreateEditor(${linkId})" style="color:var(--brand)" title="Sửa lab" aria-label="Sửa link lab">✏️</button>`
+              : `<button class="btn-cp" onclick="openEditModal(${linkId})" style="color:var(--brand)" title="Chỉnh sửa" aria-label="Chỉnh sửa liên kết">✏️</button>`
           }
           ${
             isLab
-              ? `<button class="btn-cp" onclick="openExistingLabInCreateEditor(${linkId})" style="color:var(--brand)" title="Sửa lab">✏️</button>`
-              : `<button class="btn-del" onclick="deleteMyLink(${linkId},'${shortLabel}')" title="Xóa">🗑️</button>`
-          }
-          ${
-            isLab
-              ? `<button class="btn-del" onclick="deleteLabLink(${linkId},'${esc(displayTitle)}')" title="Xóa lab">🗑️</button>`
-              : ""
+              ? `<button class="btn-del" onclick="deleteLabLink(${linkId},'${esc(displayTitle)}')" title="Xóa lab" aria-label="Xóa link lab">🗑️</button>`
+              : `<button class="btn-del" onclick="deleteMyLink(${linkId},'${shortLabel}')" title="Xóa" aria-label="Xóa liên kết">🗑️</button>`
           }
         </div></td>
       </tr>`;
@@ -10699,45 +10875,6 @@ function renderTable(arr) {
     .join("");
   syncMobileCardTableLabels(tb);
   syncLinkBulkToolbar(currentFilteredLinks);
-  syncLabLinkPublishButtons(tb);
-}
-
-function syncLabLinkPublishButtons(tb) {
-  const tableBody = tb || document.getElementById("tblBody");
-  if (!tableBody || !Array.isArray(currentFilteredLinks)) return;
-  const rows = Array.from(tableBody.querySelectorAll("tr[data-row-key]"));
-  rows.forEach((row, index) => {
-    const link = currentFilteredLinks[index];
-    if ((link?._kind || "") !== "lab") return;
-    const actionsGrid = row.querySelector(".links-actions-grid");
-    if (
-      !actionsGrid ||
-      actionsGrid.querySelector("[data-lab-publish-action]")
-    ) {
-      return;
-    }
-    const normalizedId = Number(link?.id || 0);
-    if (!Number.isFinite(normalizedId) || normalizedId <= 0) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "btn-cp";
-    button.dataset.labPublishAction = String(normalizedId);
-    const publishTitle = link?.published_route_slug
-      ? "Republish link ngắn"
-      : "Publish link ngắn";
-    button.textContent = "↻";
-    button.title = publishTitle;
-    button.setAttribute("aria-label", publishTitle);
-    button.addEventListener("click", () => {
-      republishLabLink(normalizedId, button);
-    });
-    const copyButton = actionsGrid.querySelector(".btn-cp");
-    if (copyButton?.nextSibling) {
-      actionsGrid.insertBefore(button, copyButton.nextSibling);
-    } else {
-      actionsGrid.appendChild(button);
-    }
-  });
 }
 
 function toggleOriginalLinkExpand(linkKey) {
@@ -11183,7 +11320,11 @@ function renderLinksOverview() {
     ).toLocaleString();
   }
   if (summaryMetaEl) {
-    summaryMetaEl.textContent = `${standardLinks.length.toLocaleString()} link thường • ${linkLabs.length.toLocaleString()} link lab`;
+    summaryMetaEl.textContent =
+      standardLinks.length.toLocaleString() +
+      " link thường · " +
+      linkLabs.length.toLocaleString() +
+      " link lab";
   }
   if (filterStateEl) {
     const kindLabel =
@@ -11195,7 +11336,6 @@ function renderLinksOverview() {
     filterStateEl.textContent = kindLabel;
   }
 }
-
 function matchesLinkFilter(link, filter) {
   const p = getUnifiedLinkRowPlatform(link);
   if (filter === "all") return true;
@@ -11305,6 +11445,15 @@ function renderChart() {
     return;
   }
   const { labels, vals } = getStatsTimelineSeries();
+  const chartContext = ctx.getContext("2d");
+  const lineGradient = chartContext.createLinearGradient(0, 0, ctx.clientWidth || 420, 0);
+  lineGradient.addColorStop(0, "#765cff");
+  lineGradient.addColorStop(0.55, "#5b7cff");
+  lineGradient.addColorStop(1, "#d946ef");
+  const fillGradient = chartContext.createLinearGradient(0, 0, 0, ctx.clientHeight || 180);
+  fillGradient.addColorStop(0, "rgba(118, 92, 255, 0.28)");
+  fillGradient.addColorStop(0.55, "rgba(99, 102, 241, 0.09)");
+  fillGradient.addColorStop(1, "rgba(99, 102, 241, 0)");
   if (chart) chart.destroy();
   chart = new Chart(ctx, {
     type: "line",
@@ -11313,38 +11462,48 @@ function renderChart() {
       datasets: [
         {
           data: vals,
-          borderColor: "#3b82f6",
-          backgroundColor: "rgba(59,130,246,.08)",
+          borderColor: lineGradient,
+          backgroundColor: fillGradient,
           fill: true,
           tension: 0.4,
-          pointBackgroundColor: "#3b82f6",
-          pointRadius: 3,
-          pointHoverRadius: 5,
-          borderWidth: 2,
+          pointBackgroundColor: "#765cff",
+          pointBorderColor: "rgba(255,255,255,.92)",
+          pointBorderWidth: 2,
+          pointRadius: 2.5,
+          pointHoverRadius: 6,
+          pointHoverBackgroundColor: "#d946ef",
+          borderWidth: 2.5,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      interaction: { intersect: false, mode: "index" },
+      animation: {
+        duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 480,
+        easing: "easeOutQuart",
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: "#1e2535",
-          borderColor: "#2a3347",
+          backgroundColor: "rgba(25, 23, 46, 0.94)",
+          borderColor: "rgba(139, 92, 246, 0.42)",
           borderWidth: 1,
           titleColor: "#e2e8f0",
           bodyColor: "#94a3b8",
-          padding: 10,
+          padding: 11,
+          displayColors: false,
+          cornerRadius: 10,
         },
       },
       scales: {
         x: {
-          grid: { color: "rgba(255,255,255,.03)" },
+          grid: { color: "rgba(105, 92, 150, 0.08)" },
           ticks: { color: "#4b5563", font: { size: 11 } },
         },
         y: {
-          grid: { color: "rgba(255,255,255,.03)" },
+          grid: { color: "rgba(105, 92, 150, 0.08)" },
           ticks: {
             color: "#4b5563",
             font: { size: 11 },
@@ -11366,8 +11525,8 @@ function updatePricingUI() {
   const planRank = { guest: 0, free: 0, pro: 1, business: 2, admin: 3 };
   const cards = {
     free: ["planFreeCard", "planFreeBtn", "Gói miễn phí"],
-    pro: ["planProCard", "planProBtn", "Nâng cấp Pro →"],
-    business: ["planBizCard", "planBizBtn", "Nâng cấp Business →"],
+    pro: ["planProCard", "planProBtn", "Nâng cấp Pro"],
+    business: ["planBizCard", "planBizBtn", "Nâng cấp Business"],
   };
   Object.entries(cards).forEach(([p, [cardId, buttonId, defaultLabel]]) => {
     const card = document.getElementById(cardId);
@@ -11378,13 +11537,14 @@ function updatePricingUI() {
     btn.textContent = defaultLabel;
     const isCurrent =
       (p === "free" && (plan === "free" || plan === "guest")) || plan === p;
+    card.classList.toggle("is-current", isCurrent);
     if (isCurrent) {
-      const b = document.createElement("div");
-      b.className = "current-plan-badge";
-      card.insertBefore(b, card.firstChild);
-      b.textContent = "✓ Gói hiện tại";
+      const badge = document.createElement("div");
+      badge.className = "current-plan-badge";
+      badge.textContent = "Gói hiện tại";
+      card.insertBefore(badge, card.firstChild);
       if (p === "pro" || p === "business") {
-        btn.textContent = `Gia hạn ${p === "pro" ? "Pro" : "Business"} →`;
+        btn.textContent = `Gia hạn ${p === "pro" ? "Pro" : "Business"}`;
       } else {
         btn.textContent = "Gói hiện tại";
         btn.disabled = true;
@@ -11440,7 +11600,7 @@ function toast(msg, type = "ok") {
   const t = document.getElementById("toast");
   if (!t) return;
   if (toastTimer) clearTimeout(toastTimer);
-  t.textContent = msg;
+  t.textContent = String(msg).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D↩]+\s*/u, "");
   t.className = "toast show " + type;
   toastTimer = setTimeout(() => {
     t.className = "toast";
@@ -11859,7 +12019,7 @@ let adminUserDetailLinkUserId = 0;
 let adminUserLocationAnalytics = null;
 let adminUserLocationLoadedAt = 0;
 let adminDomains = [];
-let adminRedirects = [];
+
 let adminPayments = [];
 let adminSection = "overview";
 let adminUserSearchQuery = "";
@@ -11867,7 +12027,7 @@ let adminUserPlanFilter = "all";
 let adminPaymentSearchQuery = "";
 let adminUserPage = 1;
 let adminPaymentPage = 1;
-let adminRedirectPage = 1;
+
 let adminSelectedUserIds = new Set();
 let billingConfig = null;
 let billingRequests = [];
@@ -11882,14 +12042,14 @@ const ADMIN_PAGE_SIZE = 20;
 const SUPPORT_POLL_INTERVAL_MS = 60000;
 const NOTIFICATION_POLL_INTERVAL_MS = 300000;
 const ADMIN_SECTION_CACHE_TTL_MS = 120000;
-const ADMIN_REDIRECT_FETCH_LIMIT = 30;
+
 const SIDEBAR_DRAWER_BREAKPOINT_PX = 1024;
 const adminSectionLoadedAt = {
   overview: 0,
   users: 0,
   payments: 0,
   system: 0,
-  logs: 0,
+
 };
 
 function shouldUseSidebarDrawerViewport() {
@@ -11903,7 +12063,7 @@ function shouldUseSidebarDrawerViewport() {
 
 function syncAdminSectionUI() {
   const availableSections = isAdminUser()
-    ? new Set(["overview", "users", "payments", "system", "logs"])
+    ? new Set(["overview", "users", "payments", "system"])
     : new Set();
   if (!availableSections.has(adminSection)) {
     adminSection = availableSections.has("overview") ? "overview" : "";
@@ -12026,11 +12186,6 @@ function setAdminUserPage(page) {
   renderAdminUsers();
 }
 
-function setAdminRedirectPage(page) {
-  adminRedirectPage = page;
-  renderAdminRedirects(adminRedirects);
-}
-
 function filterAdminPayments(value) {
   adminPaymentSearchQuery = String(value || "")
     .trim()
@@ -12117,20 +12272,7 @@ function hydrateAdminSectionFromPersistentCache(section) {
     syncAvailableDomainsFromAdmin(adminDomains);
   } else if (section === "users") {
     adminUsers = Array.isArray(payload.users) ? payload.users : [];
-    const locationPayload = readPersistentStatsCache("admin-users-location", {
-      ttlMs: ADMIN_SECTION_CACHE_TTL_MS,
-    });
-    if (!locationPayload && !payload.locationAnalytics) return false;
-    adminUserLocationAnalytics =
-      locationPayload?.locationAnalytics || payload.locationAnalytics || null;
     renderAdminUsers();
-    renderAdminUserLocationAnalytics();
-    if (locationPayload || payload.locationAnalytics) {
-      markAdminUserLocationLoaded();
-    }
-  } else if (section === "logs") {
-    adminRedirects = Array.isArray(payload.events) ? payload.events : [];
-    renderAdminRedirects(adminRedirects, payload.file || "logs/redirect.log");
   } else if (section === "payments") {
     return false;
   } else {
@@ -12145,7 +12287,6 @@ async function loadAdminData(force = false) {
   if (!isAdminUser()) return;
   try {
     let statsPayload = null;
-    let redirectPayload = null;
     const sectionsToFetch = getAdminSectionsForLoad().filter((section) => {
       if (!shouldFetchAdminSection(section, force)) return false;
       if (force) return true;
@@ -12194,39 +12335,6 @@ async function loadAdminData(force = false) {
           markAdminSectionLoaded("users");
         }),
       );
-      if (shouldFetchAdminUserLocation(force)) {
-        tasks.push(
-          fetch("/api/admin/users/location-analytics").then(
-            async (response) => {
-              if (!response.ok) return;
-              const payload = await response.json();
-              writePersistentStatsCache(`admin-users-location`, payload);
-              adminUserLocationAnalytics = payload.locationAnalytics || null;
-              renderAdminUserLocationAnalytics();
-              markAdminUserLocationLoaded();
-            },
-          ),
-        );
-      } else {
-        renderAdminUserLocationAnalytics();
-      }
-    }
-    if (sectionsToFetch.includes("logs")) {
-      tasks.push(
-        fetch(`/api/admin/redirects?limit=${ADMIN_REDIRECT_FETCH_LIMIT}`).then(
-          async (response) => {
-            if (!response.ok) return;
-            redirectPayload = await response.json();
-            writePersistentStatsCache(`admin-logs`, redirectPayload);
-            adminRedirects = redirectPayload.events || [];
-            renderAdminRedirects(
-              adminRedirects,
-              redirectPayload.file || "logs/redirect.log",
-            );
-            markAdminSectionLoaded("logs");
-          },
-        ),
-      );
     }
     if (sectionsToFetch.includes("payments")) {
       tasks.push(
@@ -12243,11 +12351,8 @@ async function loadAdminData(force = false) {
     if (tasks.length) {
       await Promise.all(tasks);
     }
-    if (statsPayload || redirectPayload) {
-      rememberAdminNotificationSnapshot(
-        statsPayload || {},
-        redirectPayload || { events: adminRedirects },
-      );
+    if (statsPayload) {
+      rememberAdminNotificationSnapshot(statsPayload, {});
     }
   } catch (e) {
     console.error("loadAdminData", e);
@@ -12267,96 +12372,6 @@ function formatAdminDateTime(value) {
     minute: "2-digit",
     second: "2-digit",
   });
-}
-
-function renderAdminRedirects(arr, fileLabel = "logs/redirect.log") {
-  const tb = document.getElementById("adRedirectBody");
-  const countEl = document.getElementById("adRedirectCount");
-  const fileEl = document.getElementById("adRedirectLogFile");
-  if (countEl) countEl.textContent = arr.length;
-  if (fileEl) fileEl.textContent = fileLabel;
-  if (!tb) return;
-  const pagination = paginateAdminRows(arr, adminRedirectPage);
-  adminRedirectPage = pagination.page;
-  if (!pagination.total) {
-    tb.innerHTML =
-      '<tr><td colspan="7" class="tbl-empty">Chưa có redirect log nào.</td></tr>';
-    syncMobileCardTableLabels(tb);
-    renderAdminPagination(
-      "adRedirectPagination",
-      pagination,
-      "setAdminRedirectPage",
-    );
-    return;
-  }
-  tb.innerHTML = pagination.rows
-    .map((event) => {
-      const status = event.status ?? "—";
-      const code = event.code || "—";
-      const mode = event.mode || "—";
-      const uaKind = event.uaKind || "—";
-      const target = event.target || "—";
-      const requestId = event.requestId || "—";
-      const refererHost = event.refererHost || "—";
-      return `<tr>
-      <td style="white-space:nowrap;color:var(--text2);font-size:12px">${esc(formatAdminDateTime(event.timestamp))}</td>
-      <td><span class="pill generic">${esc(mode)}</span></td>
-      <td style="font-weight:700;color:var(--text)">${esc(code)}</td>
-      <td style="font-size:12px;color:var(--text2)">${esc(uaKind)}</td>
-      <td style="font-weight:700">${esc(String(status))}</td>
-      <td class="td-orig" title="${esc(target)}">${esc(target)}</td>
-      <td style="min-width:180px">
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <code style="font-size:11px;color:var(--text2)">${esc(requestId)}</code>
-          <span style="font-size:11px;color:var(--text3)">ref: ${esc(refererHost)}</span>
-        </div>
-      </td>
-    </tr>`;
-    })
-    .join("");
-  syncMobileCardTableLabels(tb);
-  renderAdminPagination(
-    "adRedirectPagination",
-    pagination,
-    "setAdminRedirectPage",
-  );
-}
-
-async function loadAdminRedirects(showToast = false) {
-  if (!isAdminUser()) return;
-  const btn = document.getElementById("adminRedirectReloadBtn");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Đang tải...";
-  }
-  try {
-    const response = await fetch(
-      `/api/admin/redirects?limit=${ADMIN_REDIRECT_FETCH_LIMIT}`,
-    );
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      toast(data.error || "Không thể tải redirect log", "err");
-      return;
-    }
-    adminRedirects = data.events || [];
-    adminRedirectPage = 1;
-    markAdminSectionLoaded("logs");
-    rememberAdminNotificationSnapshot(
-      { totalUsers: adminNotificationSnapshot?.totalUsers || 0 },
-      data,
-    );
-    renderAdminRedirects(adminRedirects, data.file || "logs/redirect.log");
-    if (showToast) {
-      toast("✅ Đã tải lại redirect log", "ok");
-    }
-  } catch {
-    toast("Lỗi kết nối khi tải redirect log", "err");
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Tải lại";
-    }
-  }
 }
 
 function renderAdminDomains(arr) {
@@ -12380,20 +12395,22 @@ function renderAdminDomains(arr) {
       return `<tr>
       <td style="font-weight:700;color:var(--text)">${esc(d.hostname || "")}</td>
       <td>${esc(d.label || "—")}</td>
-      <td>${isPrimary ? '<span class="pill generic">Primary</span>' : '<span style="color:var(--text3)">—</span>'}</td>
-      <td>${isActive ? '<span class="pill tiktok">Active</span>' : '<span class="pill generic">Paused</span>'}</td>
+      <td>${isPrimary ? '<span class="pill generic">Mặc định</span>' : '<span style="color:var(--text3)">—</span>'}</td>
+      <td>${isActive ? '<span class="pill tiktok">Đang dùng</span>' : '<span class="pill generic">Tạm dừng</span>'}</td>
       <td>
         <select class="plan-select" id="domainVerify_${d.id}">
-          ${["verified", "pending", "failed"].map((status) => `<option value="${status}"${verificationStatus === status ? " selected" : ""}>${status}</option>`).join("")}
+          ${["verified", "pending", "failed"].map((status) => `<option value="${status}"${verificationStatus === status ? " selected" : ""}>${({ verified: "Đã xác minh", pending: "Đang chờ", failed: "Thất bại" })[status] || status}</option>`).join("")}
         </select>
       </td>
       <td><input class="plan-select" type="date" id="domainExpiry_${d.id}" value="${esc(expiresAt)}" /></td>
       <td style="color:var(--text3);font-size:11px">${(d.created_at || "").substring(0, 10)}</td>
-      <td class="td-actions" style="display:flex;gap:5px;flex-wrap:wrap">
+      <td class="td-actions admin-domain-actions-cell">
+        <div class="admin-domain-actions">
         <button class="btn-cp" onclick="updateDomainHealth(${d.id},'${esc(d.hostname || "")}')">Lưu</button>
-        <button class="btn-cp" onclick="setPrimaryDomain(${d.id},'${esc(d.hostname || "")}')" ${isPrimary ? "disabled" : ""}>Primary</button>
-        <button class="btn-cp" onclick="toggleDomainActive(${d.id},${isActive ? "false" : "true"},'${esc(d.hostname || "")}')">${isActive ? "Pause" : "Activate"}</button>
+        <button class="btn-cp" onclick="setPrimaryDomain(${d.id},'${esc(d.hostname || "")}')" ${isPrimary ? "disabled" : ""}>Đặt mặc định</button>
+        <button class="btn-cp" onclick="toggleDomainActive(${d.id},${isActive ? "false" : "true"},'${esc(d.hostname || "")}')">${isActive ? "Tạm dừng" : "Kích hoạt"}</button>
         <button class="btn-del" onclick="deleteAdminDomain(${d.id},'${esc(d.hostname || "")}')">Xóa</button>
+        </div>
       </td>
     </tr>`;
     })
@@ -12570,7 +12587,7 @@ function renderAdminUserLocationAnalytics() {
           <div class="admin-user-geo-country">${esc(
             country.country_name || country.country_code || "Không rõ",
           )}</div>
-          <div class="admin-user-geo-city">Top city: ${esc(
+          <div class="admin-user-geo-city">Thành phố nổi bật: ${esc(
             country.city || "Không rõ",
           )}</div>
         </div>
@@ -13597,18 +13614,18 @@ function renderTeamMembers(members) {
           ? `<button class="btn-cp" ${isPending ? "disabled" : ""} onclick="cycleTeamMemberStatus(${Number(member.id)}, '${nextStatus}')">${isPending ? "Chờ user xác nhận" : nextLabel}</button>
              <button class="btn-del" onclick="removeTeamMember(${Number(member.id)})">Xóa</button>`
           : '<span style="color:var(--text3);font-size:12px">Chỉ owner quản lý</span>';
-      return `<tr>
+      return `<tr class="team-member-row">
       <td>
-        <div style="display:flex;flex-direction:column;gap:4px">
+        <div class="team-member-identity">
           <strong>${esc(member.display_name || member.email || "Member")}</strong>
           <span style="color:var(--text3);font-size:12px">${esc(member.email || "Chưa có email")}</span>
         </div>
       </td>
       <td><span class="badge-role ${isOwner ? "admin" : "user"}">${getRoleLabel(member.role)}</span></td>
-      <td>${esc(getStatusLabel(member.status))}</td>
+      <td><span class="team-member-status ${esc(member.status || "pending")}">${esc(getStatusLabel(member.status))}</span></td>
       <td style="max-width:240px;color:var(--text2)">${esc(getRoleFocus(member.role))}</td>
       <td style="color:var(--text3);font-size:12px">${esc(formatTeamDateTime(member.joined_at || member.updated_at || member.created_at, "Chưa tham gia"))}</td>
-      <td class="td-actions" style="display:flex;gap:6px;flex-wrap:wrap">${actionMarkup}</td>
+      <td class="td-actions team-member-actions-cell"><div class="team-member-actions">${actionMarkup}</div></td>
     </tr>`;
     })
     .join("");

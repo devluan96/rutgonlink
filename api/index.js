@@ -1,4 +1,4 @@
-﻿try {
+try {
   require("dotenv").config({
     path: require("path").join(__dirname, "..", ".env"),
   });
@@ -17,7 +17,7 @@ const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
-const { init: initDb } = require("./db");
+const { init: initDb, normalizeUserDeletionIds } = require("./db");
 const {
   PASSWORD_RESET_TTL_MS,
   createPasswordResetToken,
@@ -364,7 +364,7 @@ function shouldAssignGuestSession(requestPath = "") {
   const normalizedPath = String(requestPath || "");
   return (
     normalizedPath.startsWith("/api/") ||
-    /^\/(?:dashboard|links|create|qr|bio|integrations|team|pricing|stats|account|admin|app)(?:\/|$)/.test(
+    /^\/(?:dashboard|links|create|qr|bio|integrations|team|pricing|payment|stats|account|admin|app)(?:\/|$)/.test(
       normalizedPath,
     )
   );
@@ -481,6 +481,8 @@ const appShellRoutes = [
   "/team/",
   "/pricing",
   "/pricing/",
+  "/payment",
+  "/payment/",
   "/stats",
   "/stats/",
   "/account",
@@ -4328,6 +4330,62 @@ async function measureAsyncTimingWithSoftTimeout(
   }
 }
 
+async function getStatsAnalyticsWithFallback(
+  database,
+  userId,
+  guestSessionId,
+  { days, timings },
+) {
+  const analytics = await measureAsyncTimingWithSoftTimeout(
+    "analyticsSummaryRpc",
+    () =>
+      database.getClickAnalyticsSummary(userId, guestSessionId, {
+        days,
+      }),
+    timings,
+    { fallbackValue: null },
+  );
+  if (analytics?.includes_funnel_clicks) {
+    return {
+      analytics,
+      alertRows: analytics.recent_buckets || [],
+      source: "rpc",
+    };
+  }
+
+  const [standardRows, funnelRows] = await Promise.all([
+    measureAsyncTiming(
+      "clicksFallback",
+      () =>
+        database.getClickAnalytics(userId, guestSessionId, {
+          days,
+          unlimited: true,
+        }),
+      timings,
+    ),
+    userId
+      ? measureAsyncTiming(
+          "funnelClicksFallback",
+          () =>
+            database.getArticleFunnelClickAnalyticsRows(userId, {
+              days,
+              unlimited: true,
+            }),
+          timings,
+        )
+      : Promise.resolve([]),
+  ]);
+  const combinedRows = [
+    ...standardRows,
+    ...mapArticleFunnelClickRowsToAnalyticsRows(funnelRows),
+  ];
+  return {
+    analytics: buildStatsAnalyticsWithRecentBuckets(combinedRows),
+    alertRows: combinedRows,
+    source: "node-fallback",
+  };
+}
+
 function normalizeDomainVerificationStatus(input) {
   const value = String(input || "")
     .trim()
@@ -4822,24 +4880,13 @@ function buildAdminAlertPayload(domains = []) {
 function buildAdminOverviewPayload({
   totals = {},
   today = {},
-  analytics = {},
   users = [],
-  links = [],
   payments = [],
   domains = [],
   currentTime = new Date(),
 } = {}) {
   const dayKey = getAnalyticsDayKey(currentTime);
   const monthKey = dayKey.slice(0, 7);
-  const analyticsUniqueClicksToday =
-    (analytics.unique_timeline || []).find((item) => item.date === dayKey)
-      ?.clicks || 0;
-  const uniqueClicksToday = Number(
-    (today.uniqueClicksToday ?? analyticsUniqueClicksToday) || 0,
-  );
-  const rawClicksToday =
-    (analytics.timeline || []).find((item) => item.date === dayKey)?.clicks ||
-    0;
   const pendingPayments = payments.filter(
     (item) => item?.status === "submitted",
   );
@@ -4926,15 +4973,6 @@ function buildAdminOverviewPayload({
         "Tab Người dùng vừa có thêm thành viên mới cần theo dõi onboarding.",
     });
   }
-  if (uniqueClicksToday > 0) {
-    actions.push({
-      tone: "ok",
-      title: `${Number(uniqueClicksToday || 0).toLocaleString("vi-VN")} click unique hôm nay`,
-      message:
-        "Traffic hôm nay đang có tín hiệu, có thể rà tiếp ở tab Thống kê.",
-    });
-  }
-
   const trendDayKeys = [];
   for (let i = 29; i >= 0; i--) {
     const pointDate = new Date(currentTime);
@@ -4943,18 +4981,12 @@ function buildAdminOverviewPayload({
   }
   const createSeriesMap = () => new Map(trendDayKeys.map((key) => [key, 0]));
   const userTrendMap = createSeriesMap();
-  const clickTrendMap = createSeriesMap();
   const paymentTrendMap = createSeriesMap();
 
   for (const userItem of users) {
     const key = getAnalyticsDayKey(userItem?.created_at);
     if (!userTrendMap.has(key)) continue;
     userTrendMap.set(key, (userTrendMap.get(key) || 0) + 1);
-  }
-  for (const item of analytics.unique_timeline || []) {
-    const key = String(item?.date || "");
-    if (!clickTrendMap.has(key)) continue;
-    clickTrendMap.set(key, Number(item?.clicks || 0));
   }
   for (const payment of payments) {
     const paymentDate =
@@ -4974,7 +5006,6 @@ function buildAdminOverviewPayload({
       users_today: Number(today.usersToday || 0),
       total_links: Number(totals.totalLinks || 0),
       links_today: Number(today.linksToday || 0),
-      unique_clicks_today: Number(uniqueClicksToday || 0),
       pending_payments: pendingPayments.length,
     },
     actions: actions.slice(0, 5),
@@ -4990,23 +5021,8 @@ function buildAdminOverviewPayload({
         (sum, item) => sum + Number(item?.amount || 0),
         0,
       ),
-      raw_clicks_today: Number(today.clicksToday || 0),
-      unique_clicks_today: Number(uniqueClicksToday || 0),
-      total_unique_clicks: Number(
-        (totals.uniqueTotalClicks ?? analytics.unique_clicks) || 0,
-      ),
-      total_raw_clicks: Number(totals.totalClicks || 0),
     },
     plans,
-    top_links: [...links]
-      .sort((a, b) => Number(b?.clicks || 0) - Number(a?.clicks || 0))
-      .slice(0, 5)
-      .map((item) => ({
-        short_code: item?.short_code || item?.alias || "link",
-        original_url: item?.original_url || "",
-        clicks: Number(item?.clicks || 0),
-        link_type: item?.link_type || "direct",
-      })),
     trends: {
       day_keys: trendDayKeys,
       labels: trendDayKeys.map((key) => {
@@ -5014,7 +5030,6 @@ function buildAdminOverviewPayload({
         return `${day}/${month}`;
       }),
       users: trendDayKeys.map((key) => Number(userTrendMap.get(key) || 0)),
-      clicks: trendDayKeys.map((key) => Number(clickTrendMap.get(key) || 0)),
       payments: trendDayKeys.map((key) =>
         Number(paymentTrendMap.get(key) || 0),
       ),
@@ -6799,15 +6814,14 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
           const stageKey =
             rawStageKey === "5s" ? "20s" : rawStageKey || fallbackStageKey;
           const fallbackDelayMs =
-            stageKey === "3s" ? 3000 : stageKey === "20s" ? 7000 : 300000;
+            stageKey === "3s" ? 15000 : stageKey === "20s" ? 2000 : 300000;
           const parsedDelayMs = Number(stage?.delay_ms || 0) || 0;
           const delayMs =
-            stageKey === "20s" &&
-            (rawStageKey === "5s" ||
-              parsedDelayMs === 5000 ||
-              parsedDelayMs === 15000)
-              ? 7000
-              : parsedDelayMs || fallbackDelayMs;
+            stageKey === "3s"
+              ? 15000
+              : stageKey === "20s"
+                ? 2000
+                : parsedDelayMs || fallbackDelayMs;
           return {
             ...stage,
             stage_key: stageKey,
@@ -6820,7 +6834,7 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
       : [
           {
             stage_key: "3s",
-            delay_ms: 3000,
+            delay_ms: 15000,
             overlay_image: getOverlayImageForStage("3s"),
             ...buildOverlayLaunchConfig(
               overlay.popup_3s_url || config.baseUrl || "",
@@ -6830,7 +6844,7 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
             ? [
                 {
                   stage_key: "20s",
-                  delay_ms: 7000,
+                  delay_ms: 2000,
                   overlay_image: getOverlayImageForStage("20s"),
                   ...buildOverlayLaunchConfig(
                     overlay.popup_20s_url || overlay.popup_5s_url || "",
@@ -8096,7 +8110,7 @@ ${ogImageTag}
     </div>
   </div>
   <div class="overlay" id="overlay"><div class="overlay-stack" id="overlayStack"></div></div>
-  <button type="button" class="popup-test-fab" id="popupTest20sBtn" hidden>Mở popup 20s</button>
+  <button type="button" class="popup-test-fab" id="popupTest20sBtn" hidden>Mở popup TikTok 2s</button>
   <section class="facebook-inapp-gate" id="facebookInAppGate" hidden aria-live="polite">
     <div class="facebook-inapp-gate-shell">
       <div class="facebook-inapp-callout">
@@ -9723,9 +9737,12 @@ app.delete("/api/auth/me", requireAuth, async (req, res) => {
     const currentUser = req.currentUser || (await resolveUser(req));
     if (!currentUser) return res.status(401).json({ error: "Chưa đăng nhập" });
     const database = await getDb();
-    await database.deleteUser(currentUser.id);
+    const deletedCount = await database.deleteUser(currentUser.id);
+    if (deletedCount !== 1) {
+      return res.status(404).json({ error: "Tài khoản không còn tồn tại" });
+    }
     res.clearCookie("token", AUTH_COOKIE_OPTIONS);
-    res.json({ ok: true });
+    res.json({ ok: true, deleted_count: deletedCount });
   } catch (e) {
     res.status(500).json({ error: "Không thể xóa tài khoản: " + e.message });
   }
@@ -11026,20 +11043,12 @@ app.post("/api/admin/users/bulk-delete", requireAdmin, async (req, res) => {
   if (!(await checkAdmin(req, res))) return;
   try {
     const database = await getDb();
-    const userIds = Array.isArray(req.body?.ids)
-      ? [
-          ...new Set(
-            req.body.ids
-              .map((id) => Number(id))
-              .filter((id) => Number.isInteger(id) && id > 0),
-          ),
-        ]
-      : [];
+    const userIds = normalizeUserDeletionIds(req.body?.ids);
     if (!userIds.length) {
-      return res.status(400).json({ error: "Chưa chọn người dùng nào để xóa" });
+      return res.status(400).json({ error: "Chưa chọn người dùng hợp lệ để xóa" });
     }
-    await database.deleteUsers(userIds);
-    res.json({ ok: true, deleted_count: userIds.length });
+    const deletedCount = await database.deleteUsers(userIds);
+    res.json({ ok: true, deleted_count: deletedCount });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -11049,9 +11058,15 @@ app.delete("/api/admin/users/:id", requireAdmin, async (req, res) => {
   if (!(await checkAdmin(req, res))) return;
   try {
     const database = await getDb();
-    const uid = Number(req.params.id);
-    await database.deleteUser(uid);
-    res.json({ ok: true });
+    const [uid] = normalizeUserDeletionIds([req.params.id]);
+    if (!uid) {
+      return res.status(400).json({ error: "ID người dùng không hợp lệ" });
+    }
+    const deletedCount = await database.deleteUser(uid);
+    if (deletedCount !== 1) {
+      return res.status(404).json({ error: "Không tìm thấy người dùng" });
+    }
+    res.json({ ok: true, deleted_count: deletedCount });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -11102,16 +11117,7 @@ app.get("/api/admin/stats", requireAdmin, async (req, res) => {
     const requestPromise = (async () => {
       const timings = {};
       const startedAt = Date.now();
-      const [
-        totals,
-        today,
-        domains,
-        users,
-        links,
-        payments,
-        analyticsSummary,
-        labAnalyticsRows,
-      ] = await Promise.all([
+      const [totals, today, domains, users, payments] = await Promise.all([
         measureAsyncTiming(
           "adminTotals",
           () => database.getAdminTotals({ includeClickTotal: false }),
@@ -11125,81 +11131,18 @@ app.get("/api/admin/stats", requireAdmin, async (req, res) => {
         measureAsyncTiming("domains", () => database.getDomains(), timings),
         measureAsyncTiming("users", () => database.getAllUsers(), timings),
         measureAsyncTiming(
-          "topLinks",
-          () => database.getAdminTopLinks(5),
-          timings,
-        ),
-        measureAsyncTiming(
           "payments",
           () => database.listPaymentRequests(300),
           timings,
         ),
-        measureAsyncTiming(
-          "adminAnalyticsSummary",
-          () => database.getAdminClickAnalyticsSummary(5000),
-          timings,
-        ),
-        measureAsyncTiming(
-          "adminLabAnalyticsRows",
-          () =>
-            database.getAdminArticleFunnelClickAnalyticsRows({
-              limit: 1000,
-              days: 30,
-            }),
-          timings,
-        ),
       ]);
-      let analytics = analyticsSummary;
-      let clickRows = [];
-      let analyticsSource = "rpc";
-      const mappedLabAnalyticsRows =
-        mapArticleFunnelClickRowsToAnalyticsRows(labAnalyticsRows);
-      if (!analytics) {
-        clickRows = await measureAsyncTiming(
-          "adminClicksFallback",
-          () => database.getAdminClickAnalytics(5000),
-          timings,
-        );
-        analytics = await measureAsyncTiming(
-          "analyticsFallback",
-          () =>
-            Promise.resolve(
-              buildStatsAnalyticsWithRecentBuckets([
-                ...clickRows,
-                ...mappedLabAnalyticsRows,
-              ]),
-            ),
-          timings,
-        );
-        analyticsSource = "node-fallback";
-      } else if (mappedLabAnalyticsRows.length) {
-        analytics = mergeStatsAnalytics(
-          analytics,
-          buildStatsAnalyticsWithRecentBuckets(mappedLabAnalyticsRows),
-        );
-      }
-      const totalsForPayload = {
-        ...totals,
-        totalClicks: Number(analytics?.total_clicks ?? totals.totalClicks ?? 0),
-      };
-      const combinedToday = {
-        ...today,
-        uniqueClicksToday: Number(
-          (analytics?.unique_timeline || []).find(
-            (item) => item.date === getAnalyticsDayKey(new Date()),
-          )?.clicks || 0,
-        ),
-      };
       const payload = {
-        ...totalsForPayload,
-        ...combinedToday,
-        analytics,
+        ...totals,
+        ...today,
         overview: buildAdminOverviewPayload({
-          totals: totalsForPayload,
-          today: combinedToday,
-          analytics,
+          totals,
+          today,
           users,
-          links,
           payments,
           domains,
           currentTime: new Date(),
@@ -11210,11 +11153,7 @@ app.get("/api/admin/stats", requireAdmin, async (req, res) => {
       if (timings.total >= 1500) {
         console.log("[admin-stats] slow request", {
           ...timings,
-          analyticsSource,
-          clickRows: clickRows.length,
-          totalClicks: analytics?.total_clicks || 0,
           users: users.length,
-          links: links.length,
           payments: payments.length,
         });
       }
@@ -11924,14 +11863,21 @@ app.get("/api/stats/summary", async (req, res) => {
         totalLinks,
         today,
         analyticsSummaryResult,
-        labAnalyticsRows,
         latestLoginEvent,
         workspaceSelection,
         recentLinks,
       ] = await Promise.all([
         measureAsyncTiming(
           "totalLinks",
-          () => database.countLinks(userId, guestSessionId),
+          async () => {
+            const [standardLinks, publishedFunnels] = await Promise.all([
+              database.countLinks(userId, guestSessionId),
+              userId
+                ? database.countPublishedArticleFunnels(userId)
+                : Promise.resolve(0),
+            ]);
+            return Number(standardLinks || 0) + Number(publishedFunnels || 0);
+          },
           timings,
         ),
         measureAsyncTiming(
@@ -11941,52 +11887,15 @@ app.get("/api/stats/summary", async (req, res) => {
         ),
         measureAsyncTiming(
           "analyticsSummary",
-          async () => {
-            const analyticsSummary = await measureAsyncTimingWithSoftTimeout(
-              "analyticsSummaryRpc",
-              () =>
-                database.getClickAnalyticsSummary(userId, guestSessionId, {
-                  days: 1,
-                }),
-              timings,
-              { fallbackValue: null },
-            );
-            if (analyticsSummary) {
-              return {
-                analytics: analyticsSummary,
-                alertRows: analyticsSummary?.recent_buckets || [],
-                source: "rpc",
-              };
-            }
-            const clickRows = await measureAsyncTiming(
-              "clicksFallback",
-              () =>
-                database.getClickAnalytics(userId, guestSessionId, {
-                  days: 1,
-                  unlimited: true,
-                }),
-              timings,
-            );
-            return {
-              analytics: buildStatsAnalyticsWithRecentBuckets(clickRows),
-              alertRows: clickRows,
-              source: "node-fallback",
-            };
-          },
+          () =>
+            getStatsAnalyticsWithFallback(
+              database,
+              userId,
+              guestSessionId,
+              { days: 1, timings },
+            ),
           timings,
         ),
-        userId
-          ? measureAsyncTimingWithSoftTimeout(
-              "labAnalyticsRows",
-              () =>
-                database.getArticleFunnelClickAnalyticsRows(userId, {
-                  days: 1,
-                  unlimited: true,
-                }),
-              timings,
-              { fallbackValue: [] },
-            )
-          : Promise.resolve([]),
         user
           ? measureAsyncTiming(
               "latestLogin",
@@ -12016,31 +11925,12 @@ app.get("/api/stats/summary", async (req, res) => {
               timings,
             ),
       ]);
-      const mappedLabAnalyticsRows =
-        mapArticleFunnelClickRowsToAnalyticsRows(labAnalyticsRows);
       let analytics = analyticsSummaryResult?.analytics || null;
-      let clickRows = [];
+      const clickRows = analyticsSummaryResult?.alertRows || [];
       let analyticsSource = analyticsSummaryResult?.source || "unknown";
       if (!analytics) {
-        clickRows = await measureAsyncTiming(
-          "clicksFallback",
-          () =>
-            database.getClickAnalytics(userId, guestSessionId, {
-              days: 1,
-              unlimited: true,
-            }),
-          timings,
-        );
-        analytics = buildStatsAnalyticsWithRecentBuckets([
-          ...clickRows,
-          ...mappedLabAnalyticsRows,
-        ]);
+        analytics = buildStatsAnalyticsWithRecentBuckets(clickRows);
         analyticsSource = "node-fallback";
-      } else if (mappedLabAnalyticsRows.length) {
-        analytics = mergeStatsAnalytics(
-          analytics,
-          buildStatsAnalyticsWithRecentBuckets(mappedLabAnalyticsRows),
-        );
       }
       const todayKey = getAnalyticsDayKey(new Date());
       const uniqueClicksToday =
@@ -12087,7 +11977,6 @@ app.get("/api/stats/summary", async (req, res) => {
           generatedAt: new Date().toISOString(),
           analyticsSource,
           route: "/api/stats/summary",
-          labAnalyticsRows: mappedLabAnalyticsRows.length,
           compactMode,
         },
       };
@@ -12161,15 +12050,22 @@ app.get("/api/stats", async (req, res) => {
       const [
         totalLinks,
         today,
-        analyticsSummary,
-        labAnalyticsRows,
+        analyticsSummaryResult,
         latestLoginEvent,
         workspaceSelection,
         recentLinks,
       ] = await Promise.all([
         measureAsyncTiming(
           "totalLinks",
-          () => database.countLinks(userId, guestSessionId),
+          async () => {
+            const [standardLinks, publishedFunnels] = await Promise.all([
+              database.countLinks(userId, guestSessionId),
+              userId
+                ? database.countPublishedArticleFunnels(userId)
+                : Promise.resolve(0),
+            ]);
+            return Number(standardLinks || 0) + Number(publishedFunnels || 0);
+          },
           timings,
         ),
         measureAsyncTiming(
@@ -12180,29 +12076,14 @@ app.get("/api/stats", async (req, res) => {
         measureAsyncTiming(
           "analyticsSummary",
           () =>
-            measureAsyncTimingWithSoftTimeout(
-              "analyticsSummaryRpc",
-              () =>
-                database.getClickAnalyticsSummary(userId, guestSessionId, {
-                  days: statsRangeDays,
-                }),
-              timings,
-              { fallbackValue: null },
+            getStatsAnalyticsWithFallback(
+              database,
+              userId,
+              guestSessionId,
+              { days: statsRangeDays, timings },
             ),
           timings,
         ),
-        userId
-          ? measureAsyncTimingWithSoftTimeout(
-              "labAnalyticsRows",
-              () =>
-                database.getArticleFunnelClickAnalyticsRows(userId, {
-                  days: statsRangeDays,
-                  unlimited: true,
-                }),
-              timings,
-              { fallbackValue: [] },
-            )
-          : Promise.resolve([]),
         user
           ? measureAsyncTiming(
               "latestLogin",
@@ -12230,38 +12111,17 @@ app.get("/api/stats", async (req, res) => {
           timings,
         ),
       ]);
-      let analytics = analyticsSummary;
-      let clickRows = [];
-      let analyticsSource = "rpc";
-      const mappedLabAnalyticsRows =
-        mapArticleFunnelClickRowsToAnalyticsRows(labAnalyticsRows);
+      let analytics = analyticsSummaryResult?.analytics || null;
+      const clickRows = analyticsSummaryResult?.alertRows || [];
+      let analyticsSource = analyticsSummaryResult?.source || "unknown";
       if (!analytics) {
-        clickRows = await measureAsyncTiming(
-          "clicksFallback",
-          () =>
-            database.getClickAnalytics(userId, guestSessionId, {
-              days: statsRangeDays,
-              unlimited: true,
-            }),
-          timings,
-        );
         analytics = await measureAsyncTiming(
           "analyticsFallback",
           () =>
-            Promise.resolve(
-              buildStatsAnalyticsWithRecentBuckets([
-                ...clickRows,
-                ...mappedLabAnalyticsRows,
-              ]),
-            ),
+            Promise.resolve(buildStatsAnalyticsWithRecentBuckets(clickRows)),
           timings,
         );
         analyticsSource = "node-fallback";
-      } else if (mappedLabAnalyticsRows.length) {
-        analytics = mergeStatsAnalytics(
-          analytics,
-          buildStatsAnalyticsWithRecentBuckets(mappedLabAnalyticsRows),
-        );
       }
       const todayKey = getAnalyticsDayKey(new Date());
       const uniqueClicksToday =
@@ -12310,7 +12170,6 @@ app.get("/api/stats", async (req, res) => {
           analyticsSource,
           route: "/api/stats",
           selectedRangeDays: statsRangeDays,
-          labAnalyticsRows: mappedLabAnalyticsRows.length,
           includesYesterdayBreakdown: false,
         },
       };

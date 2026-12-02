@@ -103,7 +103,28 @@ test("normalizeArticleFunnelPreviewConfig prefers explicit popup 3s stage image 
   );
 });
 
-test("normalizeArticleFunnelPreviewConfig prefers explicit popup 20s stage image and normalizes legacy delay to 7 seconds", () => {
+test("normalizeArticleFunnelPreviewConfig delays the Shopee lab popup for 15 seconds, including legacy 3s configs", () => {
+  const explicitLegacyConfig = __testUtils.normalizeArticleFunnelPreviewConfig({
+    stages: [
+      {
+        stage_key: "3s",
+        delay_ms: 3000,
+        direct_platform: "shopee",
+        target_url: "https://shopee.vn/product/demo",
+      },
+    ],
+  });
+  const generatedConfig = __testUtils.normalizeArticleFunnelPreviewConfig({
+    baseUrl: "https://shopee.vn/product/generated",
+    overlay: {
+      popup_3s_url: "https://shopee.vn/product/generated",
+    },
+  });
+
+  assert.equal(explicitLegacyConfig.stages[0].delay_ms, 15000);
+  assert.equal(generatedConfig.stages[0].delay_ms, 15000);
+});
+test("normalizeArticleFunnelPreviewConfig prefers the TikTok stage image and normalizes every legacy delay to 2 seconds", () => {
   const normalized = __testUtils.normalizeArticleFunnelPreviewConfig({
     share_image: "https://cdn.example.com/share.jpg",
     stages: [
@@ -126,7 +147,7 @@ test("normalizeArticleFunnelPreviewConfig prefers explicit popup 20s stage image
     normalized.stages[1].overlay_image,
     "https://cdn.example.com/popup-20s.jpg",
   );
-  assert.equal(normalized.stages[1].delay_ms, 7000);
+  assert.equal(normalized.stages[1].delay_ms, 2000);
 });
 
 test("normalizeArticleFunnelPreviewConfig shows TikTok affiliate popup 20s after 2 seconds", () => {

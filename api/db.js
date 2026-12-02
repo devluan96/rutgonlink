@@ -155,6 +155,26 @@ const LINK_DETAIL_SELECT = [
   'clicks',
 ].join(',');
 
+function normalizeUserDeletionIds(values) {
+  const source = Array.isArray(values) ? values : [values];
+  return [
+    ...new Set(
+      source
+        .map((value) => {
+          if (typeof value === 'number') {
+            return Number.isSafeInteger(value) && value > 0 ? value : null;
+          }
+          if (typeof value !== 'string') return null;
+          const trimmed = value.trim();
+          if (!/^[1-9]\d*$/.test(trimmed)) return null;
+          const id = Number(trimmed);
+          return Number.isSafeInteger(id) ? id : null;
+        })
+        .filter((id) => id !== null),
+    ),
+  ];
+}
+
 function getClient() {
   if (_client) return _client;
   const url = process.env.SUPABASE_URL || '';
@@ -449,6 +469,7 @@ function finalizeClickAnalyticsSummaryPayload(summary = {}) {
   );
 
   return {
+    includes_funnel_clicks: payload.includes_funnel_clicks === true,
     total_clicks: totalClicks,
     unique_clicks: uniqueClicks,
     timeline: Array.isArray(payload.timeline) ? payload.timeline : [],
@@ -547,6 +568,31 @@ async function init() {
       return 0;
     }
     check(error, 'article_funnel_click_count');
+    return count || 0;
+  }
+
+  async function countPublishedArticleFunnels({
+    userId = null,
+    includeAll = false,
+    start = null,
+    end = null,
+  } = {}) {
+    if (!includeAll && !userId) return 0;
+
+    let query = sb
+      .from('article_funnels')
+      .select('*', { count: 'exact', head: true });
+    if (!includeAll) {
+      query = query.eq('created_by_user_id', userId);
+    }
+    if (start) query = query.gte('created_at', start);
+    if (end) query = query.lt('created_at', end);
+
+    const { count, error } = await query;
+    if (isMissingRelationError(error, 'article_funnels')) {
+      return 0;
+    }
+    check(error, 'article_funnel_count');
     return count || 0;
   }
 
@@ -830,17 +876,23 @@ async function init() {
     },
 
     async deleteUser(userId) {
-      const { error } = await sb.from('users').delete().eq('id', userId);
+      const [id] = normalizeUserDeletionIds([userId]);
+      if (!id) return 0;
+      const { data, error } = await sb.rpc('delete_users_with_owned_workspaces', {
+        p_user_ids: [id],
+      });
       check(error);
+      return Number(data) || 0;
     },
 
     async deleteUsers(userIds) {
-      const ids = Array.isArray(userIds)
-        ? [...new Set(userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))]
-        : [];
-      if (!ids.length) return;
-      const { error } = await sb.from('users').delete().in('id', ids);
+      const ids = normalizeUserDeletionIds(userIds);
+      if (!ids.length) return 0;
+      const { data, error } = await sb.rpc('delete_users_with_owned_workspaces', {
+        p_user_ids: ids,
+      });
       check(error);
+      return Number(data) || 0;
     },
 
     async getBioProfileByUserId(userId) {
@@ -2078,6 +2130,14 @@ async function init() {
       return count || 0;
     },
 
+    async countPublishedArticleFunnels(userId, options = {}) {
+      return countPublishedArticleFunnels({
+        userId,
+        start: options?.start || null,
+        end: options?.end || null,
+      });
+    },
+
     async getAllLinks() {
       const { data, error } = await sb
         .from('links')
@@ -2246,13 +2306,15 @@ async function init() {
         { count: linksToday },
         { count: clicksToday },
         articleFunnelClicksToday,
+        publishedLinksToday,
       ] = await Promise.all([
         q1,
         q2,
         countArticleFunnelClicks({ userId, start, end }),
+        countPublishedArticleFunnels({ userId, start, end }),
       ]);
       return {
-        linksToday: linksToday || 0,
+        linksToday: (linksToday || 0) + publishedLinksToday,
         clicksToday: (clicksToday || 0) + articleFunnelClicksToday,
       };
     },
@@ -2262,8 +2324,6 @@ async function init() {
       const [
         { count: usersToday },
         { count: linksToday },
-        { count: clicksToday },
-        articleFunnelClicksToday,
       ] = await Promise.all([
         sb.from('users')
           .select('*', { count: 'exact', head: true })
@@ -2273,16 +2333,10 @@ async function init() {
           .select('*', { count: 'exact', head: true })
           .gte('created_at', start)
           .lt('created_at', end),
-        sb.from('clicks')
-          .select('*', { count: 'exact', head: true })
-          .gte('clicked_at', start)
-          .lt('clicked_at', end),
-        countArticleFunnelClicks({ includeAll: true, start, end }),
       ]);
       return {
         usersToday: usersToday || 0,
         linksToday: linksToday || 0,
-        clicksToday: (clicksToday || 0) + articleFunnelClicksToday,
       };
     },
 
@@ -2649,6 +2703,7 @@ async function init() {
 
 module.exports = {
   init,
+  normalizeUserDeletionIds,
   __testUtils: {
     CLICK_DEDUP_WINDOW_MS,
     buildArticleFunnelClickStats,
