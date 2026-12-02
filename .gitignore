@@ -6,6 +6,16 @@ data/
 *.db-wal
 logs/
 
+# Local operating-system metadata
+.DS_Store
+**/.DS_Store
+
+# Supabase CLI local state
+supabase/.temp/
+.DS_Store
+**/.DS_Store
+supabase/.temp/
+
 # Share only selected project-local agent skills; keep other local agent state untracked.
 /.agents/*
 !/.agents/skills/

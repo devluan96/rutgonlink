@@ -56,7 +56,7 @@ test("buildArticleFunnelPreviewPage keeps Shopee popup 3s web-first on iPhone in
   assert.match(html, /\/api\/article-funnel\/track-click/);
   assert.match(html, /"demo"/);
   assert.match(html, /id="popupTest20sBtn"/);
-  assert.match(html, /Mở popup 20s/);
+  assert.match(html, /Mở popup TikTok 2s/);
   assert.match(html, /var canShowPopupTestButton = true;/);
   assert.match(
     html,

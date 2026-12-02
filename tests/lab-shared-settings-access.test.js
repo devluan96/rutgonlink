@@ -92,14 +92,14 @@ test("TikTok VT Lab preset is saved separately and hydrates only the iPhone Lab 
   );
 
   assert.match(indexHtml, /id="accountAffiliateTikTokIosLabVtInput"/);
-  assert.match(indexHtml, /\/app\.js\?v=20261126-vt-lab-autofill/);
+  assert.match(indexHtml, /\/app\.js\?v=20261201-admin-four-tabs-v32/);
   assert.match(
     appJs,
     /affiliate_tiktok_ios_lab_vt_url:/,
   );
   assert.match(
     appJs,
-    /article-funnel-lab-srcdoc\.js\?v=20261126-vt-lab-autofill/,
+    /article-funnel-lab-srcdoc\.js\?v=20261129-creation-studio-v15-5/,
   );
   assert.match(
     templateHtml,

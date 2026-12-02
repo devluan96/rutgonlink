@@ -1,9 +1,9 @@
-﻿<!doctype html>
-<html lang="vi">
+<!doctype html>
+<html lang="vi" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content="#f4f7fb" />
     <meta
       name="description"
       content="Bảng điều khiển BocLink dành cho người dùng đã đăng nhập để quản lý link rút gọn, QR code, bio link và thống kê."
@@ -257,7 +257,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261104a" />
+    <link rel="stylesheet" href="/app.css?v=20261201-admin-four-tabs-v32" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -290,7 +290,7 @@
       <header class="auth-menu">
         <div class="auth-menu-inner">
           <div class="auth-brand">
-            <div class="auth-brand-mark">🔗</div>
+            <div class="auth-brand-mark">B</div>
             <div class="auth-brand-text">
               <b>BocLink</b>
               <span id="landingBrandSubline"
@@ -692,7 +692,7 @@
       <footer class="auth-footer" id="landingFooter">
         <div class="auth-footer-inner">
           <div class="auth-footer-brand">
-            <div class="auth-brand-mark">🔗</div>
+            <div class="auth-brand-mark">B</div>
             <div>
               <b>BocLink</b>
               <span
@@ -757,13 +757,52 @@
           </svg>
         </button>
         <div class="tb-logo">
-          <div class="li">🔗</div>
+          <div class="li" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M9.5 14.5 14.5 9" />
+              <path d="m7.2 17.8-1 .9a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0" />
+              <path d="m16.8 6.2 1-.9a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" />
+            </svg>
+          </div>
           Boc<span>Link</span>
         </div>
+        <nav class="tb-tabs" role="tablist" aria-label="Điều hướng chính">
+          <button
+            class="tb-tab active"
+            type="button"
+            role="tab"
+            data-app-tab="dashboard"
+            aria-selected="true"
+            onclick="navigate('dashboard')"
+          >
+            Tổng quan
+          </button>
+          <button
+            class="tb-tab"
+            type="button"
+            role="tab"
+            data-app-tab="links"
+            aria-selected="false"
+            onclick="navigate('links')"
+          >
+            Liên kết
+          </button>
+          <button
+            class="tb-tab"
+            type="button"
+            role="tab"
+            data-app-tab="stats"
+            aria-selected="false"
+            onclick="navigate('stats')"
+          >
+            Phân tích
+          </button>
+        </nav>
         <div class="tb-search">
           <input
             type="text"
             id="tbSearch"
+            aria-label="Tìm liên kết"
             placeholder="Tìm link... (Ctrl+K)"
             autocomplete="off"
             oninput="onSearch(this.value)"
@@ -771,14 +810,33 @@
           <span class="kbd2">Ctrl K</span>
         </div>
         <div class="tb-right">
-          <div class="tb-user" id="tbUser" onclick="toggleDropdown()">
+          <button class="tb-create-btn" type="button" onclick="navigate('create')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+            Tạo liên kết
+          </button>
+          <button
+            class="tb-user"
+            id="tbUser"
+            type="button"
+            aria-label="Mở menu tài khoản"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            onclick="toggleDropdown()"
+          >
             <div class="tb-avatar" id="tbAvatar">?</div>
-            <span class="tb-uname" id="tbUname">Khách</span>
-            <span style="color: var(--text3); font-size: 10px">▼</span>
-          </div>
+            <span class="tb-user-copy">
+              <span class="tb-uname" id="tbUname">Khách</span>
+              <small>Tài khoản</small>
+            </span>
+            <svg class="tb-user-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m8 10 4 4 4-4"></path>
+            </svg>
+          </button>
         </div>
       </header>
-      <div class="user-popup" id="userDropdown" aria-hidden="true">
+      <div class="user-popup" id="userDropdown" role="dialog" aria-hidden="true" aria-label="Tài khoản">
         <div class="user-menu-head">
           <div class="tb-avatar" id="popupAvatar">?</div>
           <div class="user-menu-head-copy">
@@ -787,26 +845,21 @@
           </div>
           <span class="user-menu-plan" id="popupPlan">FREE</span>
         </div>
-        <div class="user-popup-tools">
-          <div class="user-popup-tool-row">
-            <div>
-              <strong>Giao diện</strong>
-              <span>Đổi nhanh sáng/tối ngay trong menu avatar.</span>
-            </div>
+        <div class="user-popup-preferences" aria-label="Tùy chọn hiển thị">
+          <div class="user-popup-preference-label">
+            <strong>Hiển thị</strong>
+            <span>Giao diện và ngôn ngữ</span>
+          </div>
+          <div class="user-popup-preference-controls">
             <button
               class="theme-toggle tb-theme user-popup-theme"
               type="button"
               id="themeToggleBtn"
               onclick="toggleTheme()"
               aria-label="Đổi giao diện"
+              title="Đổi giao diện sáng hoặc tối"
             >
-              <svg
-                id="themeToggleIcon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
+              <svg id="themeToggleIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="4"></circle>
                 <path d="M12 2v2"></path>
                 <path d="M12 20v2"></path>
@@ -818,34 +871,9 @@
                 <path d="M17.66 6.34l1.41-1.41"></path>
               </svg>
             </button>
-          </div>
-          <div class="user-popup-tool-row">
-            <div>
-              <strong>Ngôn ngữ</strong>
-              <span>Chọn nhanh ngôn ngữ hiển thị cho dashboard.</span>
-            </div>
-            <div
-              class="tb-lang-switch user-popup-lang"
-              id="tbLangSwitch"
-              role="group"
-              aria-label="Chọn ngôn ngữ"
-            >
-              <button
-                class="tb-lang-btn active"
-                type="button"
-                data-lang-option="vi"
-                onclick="setAppLanguage('vi')"
-              >
-                VI
-              </button>
-              <button
-                class="tb-lang-btn"
-                type="button"
-                data-lang-option="en"
-                onclick="setAppLanguage('en')"
-              >
-                EN
-              </button>
+            <div class="tb-lang-switch user-popup-lang" id="tbLangSwitch" role="group" aria-label="Chọn ngôn ngữ">
+              <button class="tb-lang-btn active" type="button" data-lang-option="vi" onclick="setAppLanguage('vi')">VI</button>
+              <button class="tb-lang-btn" type="button" data-lang-option="en" onclick="setAppLanguage('en')">EN</button>
             </div>
           </div>
         </div>
@@ -937,7 +965,6 @@
             <span>Cài đặt</span>
           </button>
         </div>
-        <div class="user-popup-divider"></div>
         <div class="user-menu-links user-menu-links--secondary">
           <button
             class="user-tab"
@@ -959,28 +986,7 @@
                 <path d="M8 17h5"></path>
               </svg>
             </span>
-            <span>Quản trị</span>
-          </button>
-          <button
-            class="user-tab user-tab-help"
-            type="button"
-            onclick="openHelpCenter()"
-          >
-            <span class="user-menu-icon">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <circle cx="12" cy="12" r="9"></circle>
-                <path
-                  d="M9.1 9.2a3 3 0 1 1 5.5 1.6c-.7.8-1.6 1.3-2.1 2.2"
-                ></path>
-                <circle cx="12" cy="17" r="1"></circle>
-              </svg>
-            </span>
-            <span>Trung tâm trợ giúp</span>
+            <span id="popupAdminLabel">Quản trị hệ thống</span>
           </button>
         </div>
         <div class="user-popup-divider"></div>
@@ -1014,7 +1020,7 @@
         <aside class="sidebar" id="sidebar">
           <nav class="snav">
             <div class="sgroup">Tổng quan</div>
-            <button class="sitem active" type="button" onclick="navigate('dashboard', this)">
+            <button class="sitem active" type="button" aria-label="Tổng quan" data-mobile-tab="dashboard" onclick="navigate('dashboard', this)">
               <svg
                 width="15"
                 height="15"
@@ -1028,9 +1034,9 @@
                 <rect x="3" y="14" width="7" height="7" />
                 <rect x="14" y="14" width="7" height="7" />
               </svg>
-              <span class="slabel">Bảng điều khiển</span>
+              <span class="slabel">Tổng quan</span>
             </button>
-            <button class="sitem" type="button" onclick="navigate('stats', this)">
+            <button class="sitem" type="button" aria-label="Thống kê" data-mobile-tab="stats" onclick="navigate('stats', this)">
               <svg
                 width="15"
                 height="15"
@@ -1046,7 +1052,7 @@
               <span class="slabel">Thống kê</span>
             </button>
             <div class="sgroup" style="margin-top: 6px">Quản lý liên kết</div>
-            <button class="sitem" type="button" onclick="navigate('links', this)">
+            <button class="sitem" type="button" aria-label="Liên kết" data-mobile-tab="links" onclick="navigate('links', this)">
               <svg
                 width="15"
                 height="15"
@@ -1063,9 +1069,9 @@
                 />
               </svg>
               <span class="slabel">Liên kết</span>
-              <span class="sbadge" id="navCount">0</span>
+              <span class="sbadge" id="navCount" hidden>0</span>
             </button>
-            <button class="sitem" type="button" onclick="navigate('create', this)">
+            <button class="sitem" type="button" aria-label="Tạo liên kết" data-mobile-tab="create" onclick="navigate('create', this)">
               <svg
                 width="15"
                 height="15"
@@ -1078,9 +1084,9 @@
                 <line x1="12" y1="8" x2="12" y2="16" />
                 <line x1="8" y1="12" x2="16" y2="12" />
               </svg>
-              <span class="slabel">Tạo liên kết</span>
+              <span class="slabel">Tạo</span>
             </button>
-            <button class="sitem" type="button" onclick="navigate('qr', this)">
+            <button class="sitem" type="button" aria-label="Mã QR" data-mobile-tab="qr" onclick="navigate('qr', this)">
               <svg
                 width="15"
                 height="15"
@@ -1097,7 +1103,21 @@
               </svg>
               <span class="slabel">Mã QR</span>
             </button>
-            <button class="sitem" id="bioNavItem" type="button" onclick="navigate('bio', this)" hidden>
+            <button class="sitem" type="button" aria-label="Tài khoản" onclick="navigate('account', this)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c1.7-4 5-6 8-6s6.3 2 8 6"></path>
+              </svg>
+              <span class="slabel">Tài khoản</span>
+            </button>
+            <button class="sitem" type="button" aria-label="Gói dịch vụ" onclick="navigate('payment', this)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                <path d="M3 10h18M7 15h4"></path>
+              </svg>
+              <span class="slabel">Gói dịch vụ</span>
+            </button>
+            <button class="sitem" id="bioNavItem" type="button" aria-label="Trang tiểu sử" onclick="navigate('bio', this)" hidden>
               <svg
                 width="15"
                 height="15"
@@ -1111,7 +1131,7 @@
               </svg>
               <span class="slabel">Trang tiểu sử</span>
             </button>
-            <button class="sitem" id="teamNavItem" type="button" onclick="navigate('team', this)" hidden>
+            <button class="sitem" id="teamNavItem" type="button" aria-label="Làm việc nhóm" onclick="navigate('team', this)" hidden>
               <svg
                 width="15"
                 height="15"
@@ -1131,6 +1151,7 @@
               class="sitem"
               id="adminNavItem"
               type="button"
+              aria-label="Quản trị"
               onclick="navigate('admin', this)"
               style="display: none"
             >
@@ -1152,10 +1173,15 @@
           </nav>
           <div class="sfooter" id="sidebarFooter">
             <div class="upgrade-box">
-              <h4>✨ Nâng cấp Pro</h4>
+              <h4>Nâng cấp Pro</h4>
               <p>Deeplink Shopee & TikTok, Custom OG Preview, Upload ảnh.</p>
-              <button class="btn-up" onclick="openPaymentPage()">
-                Xem gói Pro →
+              <button
+                class="btn-up"
+                type="button"
+                aria-label="Xem gói Pro"
+                onclick="openPaymentPage()"
+              >
+                Pro
               </button>
             </div>
           </div>
@@ -1167,46 +1193,116 @@
         ></div>
 
         <!-- CONTENT -->
-        <div class="content">
+        <main class="content">
           <!-- DASHBOARD -->
           <div class="page active" id="page-dashboard">
-            <div class="ph">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
-                <div>
-                  <h1>Bảng điều khiển</h1>
-                  <p>Tổng quan nhanh, hành động tiếp theo và tín hiệu chính</p>
+            <section
+              class="dashboard-reference-hero"
+              aria-labelledby="dashboardWelcomeTitle"
+            >
+              <div class="dashboard-welcome-panel">
+                <div class="dashboard-dayline">
+                  <span id="dashboardDateLabel">Hôm nay</span>
+                  <span class="dashboard-workspace-state">Không gian làm việc</span>
                 </div>
-                <div class="chart-filters">
+                <h1 id="dashboardWelcomeTitle">
+                  Tín hiệu hôm nay.
+                  <span>Mọi kênh bán hàng, trong một nhịp nhìn.</span>
+                </h1>
+                <p>Tạo liên kết, đọc hiệu suất và tiếp tục công việc từ đúng nơi bạn dừng lại.</p>
+                <div class="dashboard-signal-stage" aria-hidden="true">
+                  <svg class="dashboard-signal-routes" viewBox="0 0 520 220" fill="none">
+                    <path class="signal-route signal-route--soft" d="M72 58C166 58 164 110 256 110S348 58 448 58"></path>
+                    <path class="signal-route" d="M72 162C166 162 164 110 256 110S348 162 448 162"></path>
+                    <path class="signal-route signal-route--core" d="M256 110H448"></path>
+                  </svg>
+                  <div class="signal-node signal-node--shopee"><span class="signal-node-mark">S</span><span>Shopee</span></div>
+                  <div class="signal-node signal-node--tiktok"><span class="signal-node-mark">T</span><span>TikTok</span></div>
+                  <div class="signal-core"><span class="signal-core-orbit"></span><strong>B</strong><small>BocLink</small></div>
+                  <div class="signal-node signal-node--click">
+                    <span class="signal-node-mark"><svg viewBox="0 0 24 24" fill="none"><path d="m7 3 10 8-5 1 3 6-3 1-3-6-4 3 2-13Z"></path></svg></span><span>Click</span>
+                  </div>
+                  <div class="signal-node signal-node--qr">
+                    <span class="signal-node-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm11 0h2v2h-2v-2Zm3 0h2v6h-6v-2h4v-4Zm-3 3h2v3h-2v-3Z"></path></svg></span><span>Mã QR</span>
+                  </div>
+                </div>
+                <div class="dashboard-hero-actions">
                   <button
-                    class="cf"
+                    class="dashboard-create-tile"
                     type="button"
-                    id="dashboardReloadBtn"
-                    onclick="reloadDashboardPageData()"
+                    onclick="navigate('create')"
                   >
-                    Tải lại
+                    <span aria-hidden="true">+</span>
+                    <strong>Tạo liên kết</strong>
                   </button>
-                  <button class="cf active" data-days="1" data-stats-range="1" onclick="setChartDays(1, this)">
-                    Hôm nay
-                  </button>
-                  <button class="cf" data-days="7" data-stats-range="7" onclick="setChartDays(7, this)">
-                    7N
-                  </button>
-                  <button class="cf" data-days="14" data-stats-range="14" onclick="setChartDays(14, this)">
-                    14N
+                  <button class="dashboard-secondary-action" type="button" onclick="navigate('links')">
+                    Mở thư viện
                   </button>
                 </div>
               </div>
-            </div>
+              <aside class="dashboard-action-dock" aria-label="Lối tắt công việc">
+                <div class="dashboard-action-dock-head">
+                  <strong>Lối tắt</strong>
+                  <span>3 công cụ</span>
+                </div>
+              <button
+                class="dashboard-action-card dashboard-action-card--organize"
+                type="button"
+                onclick="navigate('links')"
+              >
+                <span class="dashboard-action-visual" aria-hidden="true">
+                  <svg viewBox="0 0 64 48" fill="none">
+                    <rect x="8" y="12" width="38" height="28" rx="6"></rect>
+                    <path d="M17 21h20M17 28h14M17 35h10"></path>
+                    <rect x="37" y="6" width="19" height="17" rx="4"></rect>
+                    <path d="M42 12h9M42 17h6"></path>
+                  </svg>
+                </span>
+                <span class="dashboard-action-copy">
+                  <strong>Quản lý gọn gàng</strong>
+                  <small>Xem tất cả liên kết</small>
+                </span>
+              </button>
+              <button
+                class="dashboard-action-card dashboard-action-card--sync"
+                type="button"
+                onclick="navigate('stats')"
+              >
+                <span class="dashboard-action-visual" aria-hidden="true">
+                  <svg viewBox="0 0 64 48" fill="none">
+                    <path d="M18 11h24l7 8-17 18L11 20l7-9Z"></path>
+                    <path d="m18 24 9 8M39 19l8 7M25 14l14 24"></path>
+                    <circle cx="20" cy="19" r="3"></circle>
+                  </svg>
+                </span>
+                <span class="dashboard-action-copy">
+                  <strong>Theo dõi hiệu quả</strong>
+                  <small>Đọc tín hiệu theo thời gian</small>
+                </span>
+              </button>
+              <button
+                class="dashboard-action-card dashboard-action-card--share"
+                type="button"
+                onclick="navigate('qr')"
+              >
+                <span class="dashboard-action-visual" aria-hidden="true">
+                  <svg viewBox="0 0 64 48" fill="none">
+                    <rect x="9" y="11" width="46" height="29" rx="6"></rect>
+                    <path d="m12 15 20 15 20-15"></path>
+                    <path d="M43 7v9M38 11h10"></path>
+                  </svg>
+                </span>
+                <span class="dashboard-action-copy">
+                  <strong>Chia sẻ nhanh</strong>
+                  <small>Tạo mã QR theo thương hiệu</small>
+                </span>
+              </button>
+              </aside>
+            </section>
             <div class="sg dashboard-summary-grid">
               <div class="sc">
                 <div class="sc-top">
                   <span class="sc-lbl" id="dClicksLabel">Click unique hôm nay</span>
-                  <div
-                    class="sc-icon"
-                    style="background: rgba(59, 130, 246, 0.12)"
-                  >
-                    📊
-                  </div>
                 </div>
                 <div class="sc-val" id="dClicks">0</div>
                 <div class="sc-sub" id="dClicksSub">So với hôm qua</div>
@@ -1214,12 +1310,6 @@
               <div class="sc">
                 <div class="sc-top">
                   <span class="sc-lbl">Link hôm nay</span>
-                  <div
-                    class="sc-icon"
-                    style="background: rgba(245, 158, 11, 0.12)"
-                  >
-                    📅
-                  </div>
                 </div>
                 <div class="sc-val" id="dLinksToday">0</div>
                 <div class="sc-sub">Tạo trong ngày</div>
@@ -1227,12 +1317,6 @@
               <div class="sc">
                 <div class="sc-top">
                   <span class="sc-lbl" id="dShopeeLabel">Click Shopee hôm nay</span>
-                  <div
-                    class="sc-icon"
-                    style="background: rgba(238, 77, 45, 0.1)"
-                  >
-                    🛒
-                  </div>
                 </div>
                 <div class="sc-val" id="dShopee">0</div>
                 <div class="sc-sub" id="dShopeeSub">So với hôm qua</div>
@@ -1240,60 +1324,55 @@
               <div class="sc">
                 <div class="sc-top">
                   <span class="sc-lbl" id="dTiktokLabel">Click TikTok hôm nay</span>
-                  <div
-                    class="sc-icon"
-                    style="background: rgba(105, 201, 208, 0.08)"
-                  >
-                    🎵
-                  </div>
                 </div>
                 <div class="sc-val" id="dTiktok">0</div>
                 <div class="sc-sub" id="dTiktokSub">So với hôm qua</div>
               </div>
             </div>
-            <div class="dashboard-primary-actions" aria-label="Thao tác nhanh">
-              <div>
-                <strong>Tiếp tục công việc</strong>
-                <span>Tạo link mới hoặc mở danh sách đang quản lý.</span>
+            <section class="dashboard-lower-grid" aria-label="Tổng hợp công việc">
+              <div class="act-card dashboard-activity-card">
+                <div class="chart-head">
+                  <h2>Thông báo</h2>
+                  <button class="text-action" type="button" onclick="navigate('stats')">Xem tất cả</button>
+                </div>
+                <div id="dashActivity"></div>
               </div>
-              <div class="dash-actions">
-                <button class="dash-action primary" type="button" onclick="navigate('create')">
-                  Tạo link mới
-                </button>
-                <button class="dash-action" type="button" onclick="navigate('links')">
-                  Xem danh sách link
-                </button>
+              <div class="chart-card dashboard-performance-card">
+                <div class="chart-head">
+                  <h2 id="dashboardChartTitle">Hiệu suất</h2>
+                  <div class="chart-filters">
+                    <button class="cf active" data-days="7" data-stats-range="7" onclick="setChartDays(7, this)">7N</button>
+                    <button class="cf" data-days="14" data-stats-range="14" onclick="setChartDays(14, this)">14N</button>
+                  </div>
+                </div>
+                <div class="ch-wrap"><canvas id="clickChart"></canvas></div>
               </div>
-            </div>
-            <div class="chart-card">
-              <div class="chart-head">
-                <h3 id="dashboardChartTitle">Lượt nhấp hôm nay</h3>
+              <div class="dashboard-calendar-card">
+                <div class="chart-head">
+                  <h2 id="dashboardCalendarTitle">Lịch</h2>
+                  <button class="calendar-today-btn" type="button" onclick="renderDashboardCalendar()">Hôm nay</button>
+                </div>
+                <div id="dashboardCalendar" class="dashboard-calendar" aria-live="polite"></div>
               </div>
-              <div class="ch-wrap"><canvas id="clickChart"></canvas></div>
-            </div>
-            <div class="act-card dashboard-activity-card">
-              <div class="chart-head">
-                <h3>Hoạt động gần đây</h3>
-                <button class="text-action" type="button" onclick="navigate('stats')">Xem thống kê</button>
-              </div>
-              <div id="dashActivity"></div>
-            </div>
+            </section>
           </div>
 
           <!-- CREATE -->
           <div class="page" id="page-create">
-            <div class="ph">
-              <h1>Tạo liên kết</h1>
-              <p>Rút gọn với deeplink tự động & custom preview</p>
-            </div>
             <div class="create-studio-shell">
-              <div class="create-studio-head">
+              <header class="create-studio-head">
                 <div class="create-studio-copy">
-                  <div class="tool-kicker">Link Studio</div>
-                  <h3>Chọn chế độ tạo link</h3>
-                  <p>Tạo link thường hoặc chuyển sang lab ngay tại đây.</p>
+                  <div class="create-page-kicker">
+                    <span class="create-page-kicker-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M9.5 14.5 14.5 9m-8.1 8.1-1 1a3.68 3.68 0 0 1-5.2-5.2l3.3-3.3a3.68 3.68 0 0 1 5.2 0m6.6 3.8a3.68 3.68 0 0 0 5.2 0l3.3-3.3a3.68 3.68 0 0 0-5.2-5.2l-1 1a3.68 3.68 0 0 0 0 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    </span>
+                    Link Studio
+                  </div>
+                  <h1>Tạo liên kết</h1>
+                  <p>Biến URL thành một điểm chạm gọn, đúng nền tảng và sẵn sàng để chia sẻ.</p>
                 </div>
                 <div class="create-mode-rail">
+                  <span class="create-mode-label">Chế độ tạo</span>
                   <div
                     class="create-mode-switch"
                     role="tablist"
@@ -1324,18 +1403,33 @@
                     </span>
                   </div>
                 </div>
-              </div>
+              </header>
 
               <div class="page-subpanel active" data-create-panel="standard">
+                <div class="create-workspace-head">
+                  <div>
+                    <span class="create-workspace-index">01</span>
+                    <div>
+                      <h2>Link thông minh</h2>
+                      <p>Dán URL đích, chọn cách mở và kiểm tra kết quả trước khi dùng.</p>
+                    </div>
+                  </div>
+                  <ol class="create-workflow-steps" aria-label="Quy trình tạo link">
+                    <li><span>1</span>Đích đến</li>
+                    <li><span>2</span>Cấu hình</li>
+                    <li><span>3</span>Hoàn tất</li>
+                  </ol>
+                </div>
                 <div class="tool-grid create-grid">
                   <div id="createFormArea"></div>
                   <div class="create-side-stack">
                     <div class="tool-preview create-preview">
                       <div class="tool-head" style="margin-bottom: 12px">
                         <div>
-                          <h3>Link mới tạo</h3>
+                          <div class="create-preview-kicker">Kết quả</div>
+                          <h3>Kết quả tạo link</h3>
                           <p>
-                            Link vừa rút gọn xong để copy nhanh hoặc mở ngay.
+                            Link vừa tạo sẽ xuất hiện tại đây để bạn sao chép hoặc kiểm tra.
                           </p>
                         </div>
                       </div>
@@ -1350,14 +1444,21 @@
                   data-surface="create"
                   data-lab-tab-only
                 >
-                  <div class="lab-embed-head create-lab-head">
+                  <div class="lab-embed-head create-lab-head create-workspace-head">
+                    <div class="create-lab-title">
+                      <span class="create-workspace-index">02</span>
+                      <div>
+                        <h2>Trang bài viết chuyển đổi</h2>
+                        <p>Soạn nội dung, gắn deeplink và xem trước trải nghiệm trong cùng một không gian.</p>
+                      </div>
+                    </div>
                     <div class="lab-embed-actions">
                       <button
                         class="btn-cp"
                         type="button"
                         onclick="resetCreateLabEmbed()"
                       >
-                        Tải lại
+                        Làm mới
                       </button>
                       <button
                         class="btn-cp"
@@ -1366,7 +1467,7 @@
                         title="Cài đặt mặc định cho lab mới"
                         onclick="openLabSharedSettingsModal('createLabIframe')"
                       >
-                        Cài đặt mặc định
+                        Thiết lập mặc định
                       </button>
                     </div>
                   </div>
@@ -1390,7 +1491,7 @@
             </div>
             <div class="tool-grid">
               <div class="tool-card">
-                <div class="tool-kicker">QR Studio</div>
+                <div class="tool-kicker">Thiết lập QR</div>
                 <div class="tool-head">
                   <div>
                     <h3>Tạo mã QR nhanh</h3>
@@ -1409,7 +1510,7 @@
                     spellcheck="false"
                   />
                   <button class="btn-go" type="button" onclick="generateQr()">
-                    🧩 Tạo QR
+                    Tạo QR
                   </button>
                 </div>
                 <div class="fg">
@@ -1571,628 +1672,290 @@
             </div>
           </div>
 
-          <div class="page" id="page-team">
-            <div class="ph">
-              <h1>Làm việc nhóm</h1>
-              <p>Quản lý thành viên và mẫu link dùng chung trong workspace.</p>
-            </div>
-            <div class="sg">
-              <div class="sc"><div class="sc-top"><span class="sc-lbl">Thành viên</span><div class="sc-icon" style="background: rgba(59, 130, 246, 0.12)">👥</div></div><div class="sc-val" id="teamSeatCount">0</div><div class="sc-sub" id="teamSeatHint">Workspace cá nhân</div></div>
-              <div class="sc"><div class="sc-top"><span class="sc-lbl">Đang hoạt động</span><div class="sc-icon" style="background: rgba(34, 197, 94, 0.12)">✓</div></div><div class="sc-val" id="teamActiveCount">0</div><div class="sc-sub">Những người có thể thao tác ngay</div></div>
-              <div class="sc"><div class="sc-top"><span class="sc-lbl">Lời mời</span><div class="sc-icon" style="background: rgba(245, 158, 11, 0.12)">⏳</div></div><div class="sc-val" id="teamPendingCount">0</div><div class="sc-sub">Đang chờ xác nhận</div></div>
-              <div class="sc"><div class="sc-top"><span class="sc-lbl">Workspace</span><div class="sc-icon" style="background: rgba(139, 92, 246, 0.12)">🧭</div></div><div class="sc-val" id="teamWorkspaceName">BocLink</div><div class="sc-sub" id="teamWorkspaceStatus">Owner + editor + analyst trong một luồng.</div></div>
-            </div>
-            <div id="teamInvitationBanner" style="display: none; margin-bottom: 18px"></div>
-            <div class="page-subtabs team-section-tabs" role="tablist" aria-label="Khu vực làm việc nhóm">
-              <button class="page-subtab-btn active" type="button" role="tab" aria-selected="true" data-team-section="members" onclick="setTeamSection('members', this)">
-                Thành viên
-              </button>
-              <button class="page-subtab-btn" type="button" role="tab" aria-selected="false" data-team-section="templates" onclick="setTeamSection('templates', this)">
-                Mẫu dùng chung
-              </button>
-            </div>
-            <div class="tbl-card" id="teamMembersCard" data-team-panel="members" style="margin-bottom: 18px">
-              <div class="tbl-head"><h3>Thành viên workspace</h3><span style="font-size: 12px; color: var(--text3)" id="teamOwnerLabel">Owner</span></div>
-              <div class="card-p" id="teamInviteControls" style="border-bottom: 1px solid var(--border)">
-                <div class="team-invite-grid">
-                  <div><label class="fl">Email có thể mời</label><input type="email" class="fi" id="teamInviteEmail" placeholder="ten@congty.com" /></div>
-                  <div><label class="fl">Vai trò</label><select class="fi" id="teamInviteRole"><option value="editor">Editor</option><option value="analyst">Analyst</option></select></div>
-                  <div class="team-invite-cta"><label class="fl" style="opacity: 0">Mời</label><button class="user-btn primary" type="button" id="teamInviteBtn" onclick="inviteTeamMember()">Mời thành viên</button></div>
-                </div>
-                <div class="user-note" id="teamInviteHint" style="margin: 10px 0 0">Team workspace thật: owner mời, user xác nhận rồi mới thấy dữ liệu chung.</div>
+          <div class="page team-workspace-page" id="page-team">
+            <header class="team-command-header">
+              <div class="team-command-copy">
+                <span class="team-eyebrow">Cộng tác workspace</span>
+                <h1>Làm việc nhóm, không rối luồng</h1>
+                <p>Mời đúng người, phân quyền rõ ràng và biến những link hiệu quả thành tài nguyên dùng chung.</p>
               </div>
-              <div style="overflow-x: auto">
-                <table class="mobile-card-table"><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Focus</th><th>Hoạt động gần nhất</th><th></th></tr></thead><tbody id="teamMemberBody"><tr><td colspan="6" class="tbl-empty">⏳ Đang tải team workspace...</td></tr></tbody></table>
-              </div>
-            </div>
-            <div class="tbl-card" id="teamTemplatesCard" data-team-panel="templates" style="margin-bottom: 18px" hidden>
-              <div class="tbl-head"><h3>Mẫu link chung (<span id="teamTemplateCount">0</span>)</h3><span style="font-size: 12px; color: var(--text3)" id="teamTemplateHint">Snapshot metadata chung cho team</span></div>
-              <div class="card-p" style="border-bottom: 1px solid var(--border)">
-                <div class="fg" style="margin-bottom: 0">
-                  <div>
-                    <label class="fl" id="teamTemplateSourceLabel">Chọn link nguồn của bạn</label>
-                    <button class="team-template-source-trigger" type="button" id="teamTemplateSourceTrigger" onclick="toggleTeamTemplateSourceDropdown()">
-                      Chọn tối đa 5 link nguồn
-                    </button>
-                    <div class="team-template-source-dropdown hidden" id="teamTemplateSourceDropdown">
-                      <div class="team-template-source-picker" id="teamTemplateSourcePicker"></div>
-                    </div>
-                    <div class="user-note" id="teamTemplateSourceStatus" style="margin-top: 8px">
-                      Chọn tối đa 5 link để gom vào cùng 1 mẫu chia sẻ.
-                    </div>
-                    <div class="user-actions" style="margin-top: 10px">
-                      <button class="user-btn secondary" type="button" id="teamTemplateUploadBtn" onclick="triggerTeamTemplateMediaUpload()">
-                        Tải video/ảnh từ máy
-                      </button>
-                      <input
-                        type="file"
-                        id="teamTemplateMediaFile"
-                        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                        hidden
-                        onchange="handleTeamTemplateMediaUpload(event)"
-                      />
-                    </div>
-                    <div class="user-note" id="teamTemplateUploadStatus" style="margin-top: 8px">
-                      Media sẽ tự lấy từ link đã chọn nếu có preview, hoặc bạn có thể tải file riêng từ máy.
-                    </div>
+              <aside class="team-workspace-identity" aria-label="Workspace hiện tại">
+                <span>Không gian làm việc</span>
+                <strong id="teamWorkspaceName">BocLink</strong>
+                <p id="teamWorkspaceStatus">Owner, editor và analyst cùng làm việc trong một luồng.</p>
+                <div class="team-owner-line"><span aria-hidden="true"></span><small id="teamOwnerLabel">Owner</small></div>
+              </aside>
+            </header>
+
+            <section class="team-metric-strip" aria-label="Tổng quan workspace">
+              <article class="team-metric team-metric-primary"><span class="team-metric-index">01</span><div><small>Sức chứa</small><strong id="teamSeatCount">0</strong><p id="teamSeatHint">Workspace cá nhân</p></div></article>
+              <article class="team-metric"><span class="team-metric-index">02</span><div><small>Đang hoạt động</small><strong id="teamActiveCount">0</strong><p>Có thể thao tác ngay</p></div></article>
+              <article class="team-metric"><span class="team-metric-index">03</span><div><small>Lời mời chờ</small><strong id="teamPendingCount">0</strong><p>Chưa xác nhận tham gia</p></div></article>
+            </section>
+
+            <div id="teamInvitationBanner" class="team-invitation-banner" style="display: none"></div>
+
+            <nav class="team-section-tabs" role="tablist" aria-label="Khu vực làm việc nhóm">
+              <button class="team-section-tab active" type="button" role="tab" aria-selected="true" data-team-section="members" onclick="setTeamSection('members', this)">
+                <span class="team-tab-index">01</span><span><strong>Thành viên</strong><small>Quyền và trạng thái</small></span>
+              </button>
+              <button class="team-section-tab" type="button" role="tab" aria-selected="false" data-team-section="templates" onclick="setTeamSection('templates', this)">
+                <span class="team-tab-index">02</span><span><strong>Mẫu dùng chung</strong><small>Nội dung cho cả nhóm</small></span>
+              </button>
+            </nav>
+
+            <section class="team-workspace-panel" id="teamMembersCard" data-team-panel="members">
+              <div class="team-members-layout">
+                <aside class="team-invite-panel" id="teamInviteControls">
+                  <div class="team-panel-kicker">Thêm cộng tác viên</div>
+                  <h2>Mời vào workspace</h2>
+                  <p class="team-panel-description">Người được mời chỉ truy cập sau khi xác nhận. Mỗi thành viên vẫn giữ link affiliate riêng.</p>
+                  <div class="team-invite-grid">
+                    <label><span class="fl">Email thành viên</span><input type="email" class="fi" id="teamInviteEmail" placeholder="ten@congty.com" /></label>
+                    <label><span class="fl">Vai trò trong nhóm</span><select class="fi" id="teamInviteRole"><option value="editor">Editor · tạo và dùng mẫu</option><option value="analyst">Analyst · theo dõi dữ liệu</option></select></label>
+                    <div class="team-invite-cta"><button class="user-btn primary" type="button" id="teamInviteBtn" onclick="inviteTeamMember()">Gửi lời mời</button></div>
                   </div>
-                  <div><label class="fl" id="teamTemplateNameLabel">Tên mẫu chung</label><input type="text" class="fi" id="teamTemplateName" placeholder="Ví dụ: Template TikTok campaign A" /></div>
+                  <div class="team-permission-note" id="teamInviteHint">Chỉ owner đang hoạt động mới có thể mời thành viên.</div>
+                </aside>
+
+                <div class="team-roster-panel">
+                  <header class="team-panel-header">
+                    <div><span class="team-panel-kicker">Danh bạ workspace</span><h2>Thành viên và quyền truy cập</h2></div>
+                    <span class="team-panel-status"><i aria-hidden="true"></i> Đồng bộ theo workspace</span>
+                  </header>
+                  <div class="team-table-scroll">
+                    <table class="mobile-card-table team-member-table"><thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Phạm vi làm việc</th><th>Hoạt động gần nhất</th><th>Thao tác</th></tr></thead><tbody id="teamMemberBody"><tr><td colspan="6" class="tbl-empty">Đang tải team workspace...</td></tr></tbody></table>
+                  </div>
                 </div>
-                <div class="user-actions" style="margin-top: 10px">
-                  <button class="user-btn primary" type="button" id="teamTemplateCreateBtn" onclick="createTeamTemplate()">Tạo mẫu chung</button>
-                  <button class="user-btn secondary" type="button" id="teamTemplateCreatePersonalBtn" onclick="clearTeamTemplateDraft(true); navigate('create');">Tạo link cá nhân</button>
+              </div>
+            </section>
+
+            <section class="team-workspace-panel team-template-workspace" id="teamTemplatesCard" data-team-panel="templates" hidden>
+              <header class="team-panel-header team-template-header">
+                <div><span class="team-panel-kicker">Thư viện nhóm</span><h2>Mẫu link dùng chung <span class="team-count-badge" id="teamTemplateCount">0</span></h2><p id="teamTemplateHint">Snapshot metadata chung cho team</p></div>
+              </header>
+
+              <div class="team-template-composer">
+                <div class="team-template-source-stage">
+                  <div class="team-stage-number">01</div>
+                  <div class="team-stage-content">
+                    <span class="team-panel-kicker">Chọn dữ liệu nguồn</span>
+                    <h3 id="teamTemplateSourceLabel">Gom tối đa 5 link vào một mẫu</h3>
+                    <button class="team-template-source-trigger" type="button" id="teamTemplateSourceTrigger" onclick="toggleTeamTemplateSourceDropdown()">Chọn tối đa 5 link nguồn</button>
+                    <div class="team-template-source-dropdown hidden" id="teamTemplateSourceDropdown"><div class="team-template-source-picker" id="teamTemplateSourcePicker"></div></div>
+                    <div class="team-source-status" id="teamTemplateSourceStatus">Chọn các link có cùng thông điệp hoặc chiến dịch.</div>
+                    <button class="user-btn secondary team-media-upload" type="button" id="teamTemplateUploadBtn" onclick="triggerTeamTemplateMediaUpload()">Tải video hoặc ảnh riêng</button>
+                    <input type="file" id="teamTemplateMediaFile" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden onchange="handleTeamTemplateMediaUpload(event)" />
+                    <div class="team-source-status" id="teamTemplateUploadStatus">Media sẽ tự lấy từ link đã chọn nếu có preview.</div>
+                  </div>
                 </div>
-                <div class="user-note" id="teamTemplateFormNote" style="margin-top: 10px">Mẫu chung chỉ khóa nội dung share, kiểu link, video overlay và domain. Khi bấm <strong>Lấy link cho tôi</strong>, editor sẽ mở popup để dán link gốc của riêng mình rồi tạo link ngay, không cần qua tab khác.</div>
+
+                <aside class="team-template-publish-stage">
+                  <div class="team-stage-number">02</div>
+                  <div class="team-stage-content">
+                    <span class="team-panel-kicker">Đóng gói và chia sẻ</span>
+                    <h3 id="teamTemplateNameLabel">Đặt tên dễ nhận biết</h3>
+                    <input type="text" class="fi" id="teamTemplateName" placeholder="Ví dụ: TikTok campaign tháng 12" />
+                    <div class="team-template-actions-primary">
+                      <button class="user-btn primary" type="button" id="teamTemplateCreateBtn" onclick="createTeamTemplate()">Tạo mẫu dùng chung</button>
+                      <button class="user-btn secondary" type="button" id="teamTemplateCreatePersonalBtn" onclick="clearTeamTemplateDraft(true); navigate('create');">Tạo link cá nhân</button>
+                    </div>
+                    <div class="team-publish-note" id="teamTemplateFormNote">Mẫu chỉ khóa nội dung chia sẻ. URL đích và affiliate vẫn thuộc từng thành viên.</div>
+                  </div>
+                </aside>
               </div>
-              <div style="overflow-x: auto">
-                <table><thead><tr><th>Mẫu chia sẻ</th></tr></thead><tbody id="teamTemplateBody"><tr><td colspan="1" class="tbl-empty">⏳ Đang tải mẫu link chung...</td></tr></tbody></table>
+
+              <div class="team-template-library">
+                <div class="team-library-heading"><span class="team-panel-kicker">Đã xuất bản</span><strong>Mẫu sẵn sàng cho thành viên</strong></div>
+                <div class="team-table-scroll"><table class="team-template-table"><thead><tr><th>Mẫu chia sẻ</th></tr></thead><tbody id="teamTemplateBody"><tr><td colspan="1" class="tbl-empty">Đang tải mẫu link chung...</td></tr></tbody></table></div>
               </div>
-            </div>
+            </section>
           </div>
 
           <!-- ADMIN PAGE -->
-          <div class="page" id="page-admin">
-            <div class="ph">
-              <h1>🛡️ Quản trị hệ thống</h1>
-              <p>
-                Quản lý người dùng, liên kết, domain và nhật ký vận hành toàn hệ
-                thống.
-              </p>
-            </div>
-            <div
-              class="admin-tabs"
-              role="tablist"
-              aria-label="Điều hướng quản trị"
-            >
-              <button
-                class="admin-tab-btn active"
-                type="button"
-                role="tab"
-                aria-selected="true"
-                aria-controls="adminPanelOverview"
-                data-admin-section="overview"
-                onclick="setAdminSection('overview')"
-              >
-                Tổng quan
-              </button>
-              <button
-                class="admin-tab-btn"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="adminPanelUsers"
-                data-admin-section="users"
-                onclick="setAdminSection('users')"
-              >
-                Người dùng
-              </button>
-              <button
-                class="admin-tab-btn"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="adminPanelPayments"
-                data-admin-section="payments"
-                onclick="setAdminSection('payments')"
-              >
-                Thanh toán
-              </button>
-              <button
-                class="admin-tab-btn"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="adminPanelSystem"
-                data-admin-section="system"
-                onclick="setAdminSection('system')"
-              >
-                Hệ thống
-              </button>
-              <button
-                class="admin-tab-btn"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                aria-controls="adminPanelLogs"
-                data-admin-section="logs"
-                onclick="setAdminSection('logs')"
-              >
-                Nhật ký
-              </button>
-            </div>
+          <div class="page admin-control-room" id="page-admin">
+            <header class="admin-command-header">
+              <div class="admin-command-heading">
+                <span class="admin-command-kicker">BocLink Operations</span>
+                <h1>Quản trị hệ thống</h1>
+                <p>Điều phối người dùng, thanh toán, domain và dấu vết vận hành từ một nơi.</p>
+              </div>
+              <div class="admin-command-actions">
+                <span class="admin-access-state"><span aria-hidden="true"></span>Quyền quản trị</span>
+                <button class="user-btn secondary admin-refresh-btn" type="button" onclick="loadAdminData(true)" aria-label="Tải lại dữ liệu quản trị">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v5h-5"></path><path d="M19 11a7 7 0 1 0 1 4"></path></svg>
+                  Đồng bộ
+                </button>
+              </div>
+            </header>
 
-            <section
-              class="admin-panel active"
-              id="adminPanelOverview"
-              data-admin-panel="overview"
-              role="tabpanel"
-            >
-              <div class="sg" id="adminStatsRow">
-                <div class="sc">
-                  <div class="sc-top">
-                    <span class="sc-lbl">Tổng người dùng</span>
-                    <div
-                      class="sc-icon"
-                      style="background: rgba(139, 92, 246, 0.12)"
-                    >
-                      👥
-                    </div>
-                  </div>
-                  <div class="sc-val" id="adTotalUsers">–</div>
-                </div>
-                <div class="sc">
-                  <div class="sc-top">
-                    <span class="sc-lbl">Người dùng mới hôm nay</span>
-                    <div
-                      class="sc-icon"
-                      style="background: rgba(16, 185, 129, 0.12)"
-                    >
-                      🆕
-                    </div>
-                  </div>
-                  <div class="sc-val" id="adUsersToday">–</div>
-                </div>
-                <div class="sc">
-                  <div class="sc-top">
-                    <span class="sc-lbl">Thanh toán chờ duyệt</span>
-                    <div
-                      class="sc-icon"
-                      style="background: rgba(245, 158, 11, 0.14)"
-                    >
-                      💳
-                    </div>
-                  </div>
-                  <div class="sc-val" id="adPendingPayments">–</div>
-                  <div class="sc-sub" id="adAwaitingPaymentsSub">Đang chờ chuyển khoản: –</div>
-                </div>
+            <nav class="admin-tabs" role="tablist" aria-label="Điều hướng quản trị">
+              <button class="admin-tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="adminPanelOverview" data-admin-section="overview" onclick="setAdminSection('overview')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><path d="M14 17.5h7M17.5 14v7"></path></svg>
+                <span><strong>Tổng quan</strong><small>Tín hiệu vận hành</small></span>
+              </button>
+              <button class="admin-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="adminPanelUsers" data-admin-section="users" onclick="setAdminSection('users')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span><strong>Người dùng</strong><small>Quyền và gói</small></span>
+              </button>
+              <button class="admin-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="adminPanelPayments" data-admin-section="payments" onclick="setAdminSection('payments')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"></rect><path d="M2 10h20M6 15h2"></path></svg>
+                <span><strong>Thanh toán</strong><small>Hàng chờ duyệt</small></span>
+              </button>
+              <button class="admin-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="adminPanelSystem" data-admin-section="system" onclick="setAdminSection('system')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"></rect><rect x="3" y="14" width="18" height="6" rx="2"></rect><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"></path></svg>
+                <span><strong>Hệ thống</strong><small>Domain và trạng thái</small></span>
+              </button>
+            </nav>
+
+            <section class="admin-panel active" id="adminPanelOverview" data-admin-panel="overview" role="tabpanel">
+              <div class="admin-signal-strip" id="adminStatsRow">
+                <article class="admin-primary-signal">
+                  <span class="admin-signal-label">Quy mô hiện tại</span>
+                  <div class="admin-signal-value" id="adTotalUsers">–</div>
+                  <p>người dùng trên toàn hệ thống</p>
+                </article>
+                <article class="admin-signal-cell">
+                  <span class="admin-signal-index">01</span>
+                  <div><span class="admin-signal-label">Người dùng mới hôm nay</span><strong id="adUsersToday">–</strong></div>
+                </article>
+                <article class="admin-signal-cell">
+                  <span class="admin-signal-index">02</span>
+                  <div><span class="admin-signal-label">Thanh toán cần duyệt</span><strong id="adPendingPayments">–</strong><small id="adAwaitingPaymentsSub">Đang chờ chuyển khoản: –</small></div>
+                </article>
               </div>
 
-              <div class="admin-overview-grid">
-                <div class="tbl-card admin-overview-chart-card">
+              <div class="admin-overview-layout">
+                <article class="tbl-card admin-overview-chart-card">
                   <div class="tbl-head admin-overview-chart-head">
-                    <div>
-                      <h3>Xu hướng vận hành</h3>
-                      <p>User mới, click unique và yêu cầu thanh toán theo ngày</p>
-                    </div>
-                    <div class="admin-overview-range">
-                      <button
-                        class="admin-overview-range-btn active"
-                        type="button"
-                        id="adminOverviewRange7"
-                        onclick="setAdminOverviewRange(7)"
-                      >
-                        7 ngày
-                      </button>
-                      <button
-                        class="admin-overview-range-btn"
-                        type="button"
-                        id="adminOverviewRange30"
-                        onclick="setAdminOverviewRange(30)"
-                      >
-                        30 ngày
-                      </button>
+                    <div><span class="admin-section-eyebrow">Nhịp vận hành</span><h3>Xu hướng 7 ngày gần nhất</h3><p>Đối chiếu tăng trưởng người dùng và yêu cầu thanh toán.</p></div>
+                    <div class="admin-overview-range" aria-label="Khoảng thời gian biểu đồ">
+                      <button class="admin-overview-range-btn active" type="button" id="adminOverviewRange7" onclick="setAdminOverviewRange(7)">7 ngày</button>
+                      <button class="admin-overview-range-btn" type="button" id="adminOverviewRange30" onclick="setAdminOverviewRange(30)">30 ngày</button>
                     </div>
                   </div>
-                  <div class="admin-overview-chart-meta" id="adminOverviewChartMeta">
-                    <span>User mới: –</span>
-                    <span>Click unique: –</span>
-                    <span>Thanh toán: –</span>
-                  </div>
-                  <div class="admin-overview-chart-wrap">
-                    <canvas id="adminOverviewChart"></canvas>
-                  </div>
-                </div>
+                  <div class="admin-overview-chart-meta" id="adminOverviewChartMeta"><span>User mới: –</span><span>Thanh toán: –</span></div>
+                  <div class="admin-overview-chart-wrap"><canvas id="adminOverviewChart"></canvas></div>
+                </article>
+
+                <aside class="admin-ops-brief">
+                  <section class="admin-brief-section">
+                    <div class="admin-brief-heading"><div><span class="admin-section-eyebrow">Ưu tiên</span><h3>Việc cần xử lý</h3></div><span class="admin-live-indicator">Live</span></div>
+                    <div class="admin-overview-list" id="adminOverviewActionList"><div class="admin-overview-empty">Đang tổng hợp tín hiệu vận hành...</div></div>
+                  </section>
+                  <section class="admin-brief-section admin-health-section">
+                    <div class="admin-brief-heading"><div><span class="admin-section-eyebrow">Sức khỏe</span><h3>Nền tảng</h3></div></div>
+                    <div class="admin-health-grid">
+                      <div class="admin-health-item"><span>Domain hoạt động</span><strong id="adHealthActiveDomains">–</strong></div>
+                      <div class="admin-health-item"><span>Đang xác minh</span><strong id="adHealthPendingDomains">–</strong></div>
+                      <div class="admin-health-item"><span>Xác minh lỗi</span><strong id="adHealthFailedDomains">–</strong></div>
+                      <div class="admin-health-item"><span>Sắp hết hạn</span><strong id="adHealthExpiringDomains">–</strong></div>
+                      <div class="admin-health-item wide"><span>Duyệt hôm nay</span><strong id="adHealthApprovedToday">–</strong></div>
+                      <div class="admin-health-item wide"><span>Doanh thu duyệt trong tháng</span><strong id="adHealthApprovedRevenueMonth">–</strong></div>
+                    </div>
+                  </section>
+                </aside>
               </div>
+
             </section>
 
-            <section
-              class="admin-panel"
-              id="adminPanelUsers"
-              data-admin-panel="users"
-              role="tabpanel"
-              hidden
-            >
-              <div class="admin-user-geo-grid">
-                <div class="stats-card">
-                  <div class="stats-card-head">
-                    <h4>Bản đồ người dùng</h4>
-                    <span id="adminUserGeoSummary">Chưa có dữ liệu địa lý</span>
-                  </div>
-                  <div id="adminUserGeoMap" class="stats-map-wrap"></div>
-                </div>
-                <div class="stats-card">
-                  <div class="stats-card-head">
-                    <h4>Top quốc gia</h4>
-                    <span id="adminUserGeoTopSummary">Theo login gần nhất</span>
-                  </div>
-                  <div class="admin-user-geo-list" id="adminUserGeoList">
-                    <div class="stats-map-empty">
-                      Chưa có dữ liệu địa lý để hiển thị.
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="tbl-card">
-                <div class="tbl-head">
-                  <h3>👥 Người dùng (<span id="adUserCount">0</span>)</h3>
-                  <div class="tbl-head-actions">
-                    <select
-                      class="tbl-select"
-                      id="adUserPlanFilter"
-                      onchange="setAdminUserPlanFilter(this.value)"
-                    >
-                      <option value="all">Tất cả gói</option>
-                      <option value="free">Free</option>
-                      <option value="pro">Pro</option>
-                      <option value="business">Business</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                    <input
-                      type="text"
-                      class="tbl-search"
-                      id="adUserSearch"
-                      placeholder="Tìm email..."
-                      oninput="filterAdminUsers(this.value)"
-                    />
-                  </div>
-                </div>
-                <div class="admin-bulkbar" id="adminUserBulkbar">
-                  <div class="admin-bulk-summary" id="adminUserBulkSummary">
-                    Chưa chọn người dùng nào.
-                  </div>
-                  <div class="admin-bulk-actions">
-                    <button
-                      class="user-btn secondary"
-                      type="button"
-                      onclick="toggleAllAdminUsersOnPage(true)"
-                    >
-                      Chọn trang này
-                    </button>
-                    <button
-                      class="user-btn secondary"
-                      type="button"
-                      onclick="selectAllAdminUsersFiltered()"
-                    >
-                      Chọn theo bộ lọc
-                    </button>
-                    <button
-                      class="user-btn secondary"
-                      type="button"
-                      onclick="clearAdminUserSelection()"
-                    >
-                      Bỏ chọn
-                    </button>
-                    <button
-                      class="user-btn danger"
-                      type="button"
-                      onclick="deleteSelectedAdminUsers()"
-                    >
-                      Xóa đã chọn
-                    </button>
-                  </div>
-                </div>
-                <div style="overflow-x: auto">
-                  <table class="mobile-card-table">
-                    <thead>
-                      <tr>
-                        <th class="td-check">
-                          <label class="tbl-check">
-                            <input
-                              type="checkbox"
-                              id="adminUserSelectPage"
-                              onchange="toggleAllAdminUsersOnPage(this.checked)"
-                            />
-                            <span></span>
-                          </label>
-                        </th>
-                        <th>ID</th>
-                        <th>Email</th>
-                        <th>Tên</th>
-                        <th>Gói hiện tại</th>
-                        <th>Role</th>
-                        <th>Lab</th>
-                        <th>Ngày tạo</th>
-                        <th>Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody id="adUserBody">
-                      <tr>
-                        <td colspan="9" class="tbl-empty">⏳ Đang tải...</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            <section class="admin-panel" id="adminPanelUsers" data-admin-panel="users" role="tabpanel" hidden>
+              <div class="admin-panel-heading"><div><span class="admin-section-eyebrow">Danh bạ hệ thống</span><h2>Người dùng và quyền truy cập</h2><p>Tìm tài khoản, đổi gói, cấp quyền Lab hoặc kiểm tra lịch sử liên kết.</p></div><span class="admin-panel-count"><strong id="adUserCount">0</strong> tài khoản</span></div>
+              <article class="tbl-card admin-data-workspace">
+                <div class="tbl-head"><div><span class="admin-section-eyebrow">Quản lý tài khoản</span><h3>Danh sách người dùng</h3></div><div class="tbl-head-actions"><select class="tbl-select" id="adUserPlanFilter" onchange="setAdminUserPlanFilter(this.value)" aria-label="Lọc theo gói"><option value="all">Tất cả gói</option><option value="free">Free</option><option value="pro">Pro</option><option value="business">Business</option><option value="admin">Admin</option></select><input type="search" class="tbl-search" id="adUserSearch" placeholder="Tìm email hoặc tên..." oninput="filterAdminUsers(this.value)" aria-label="Tìm người dùng" /></div></div>
+                <div class="admin-bulkbar" id="adminUserBulkbar"><div class="admin-bulk-summary" id="adminUserBulkSummary">Chưa chọn người dùng nào.</div><div class="admin-bulk-actions"><button class="user-btn secondary" type="button" onclick="toggleAllAdminUsersOnPage(true)">Chọn trang này</button><button class="user-btn secondary" type="button" onclick="selectAllAdminUsersFiltered()">Chọn theo bộ lọc</button><button class="user-btn secondary" type="button" onclick="clearAdminUserSelection()">Bỏ chọn</button><button class="user-btn danger" type="button" onclick="deleteSelectedAdminUsers()">Xóa đã chọn</button></div></div>
+                <div class="admin-table-scroll"><table class="mobile-card-table"><thead><tr><th class="td-check"><label class="tbl-check"><input type="checkbox" id="adminUserSelectPage" onchange="toggleAllAdminUsersOnPage(this.checked)" /><span></span></label></th><th>ID</th><th>Email</th><th>Tên</th><th>Gói hiện tại</th><th>Role</th><th>Lab</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody id="adUserBody"><tr><td colspan="9" class="tbl-empty">Đang tải người dùng...</td></tr></tbody></table></div>
                 <div class="tbl-pagination" id="adUserPagination"></div>
-              </div>
+              </article>
             </section>
 
-            <section
-              class="admin-panel"
-              id="adminPanelPayments"
-              data-admin-panel="payments"
-              role="tabpanel"
-              hidden
-            >
-              <div class="tbl-card">
-                <div class="tbl-head">
-                  <h3>
-                    💳 Yêu cầu thanh toán (<span id="adPaymentCount">0</span>)
-                  </h3>
-                  <div class="tbl-head-actions">
-                    <input
-                      type="text"
-                      class="tbl-search"
-                      id="adPaymentSearch"
-                      placeholder="Tìm theo mã thanh toán..."
-                      oninput="filterAdminPayments(this.value)"
-                    />
-                    <button
-                      class="user-btn secondary"
-                      type="button"
-                      onclick="loadAdminData(true)"
-                    >
-                      Tải lại
-                    </button>
-                  </div>
-                </div>
-                <div style="overflow-x: auto">
-                  <table class="mobile-card-table">
-                    <thead>
-                      <tr>
-                        <th>Mã</th>
-                        <th>User</th>
-                        <th>Gói</th>
-                        <th>Số tiền</th>
-                        <th>Trạng thái</th>
-                        <th>Chuyển lúc</th>
-                        <th>Ghi chú</th>
-                        <th>Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody id="adPaymentBody">
-                      <tr>
-                        <td colspan="8" class="tbl-empty">
-                          ⏳ Đang tải yêu cầu thanh toán...
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            <section class="admin-panel" id="adminPanelPayments" data-admin-panel="payments" role="tabpanel" hidden>
+              <div class="admin-panel-heading"><div><span class="admin-section-eyebrow">Kiểm soát doanh thu</span><h2>Hàng chờ thanh toán</h2><p>Đối chiếu xác nhận chuyển khoản trước khi cấp hoặc từ chối gói.</p></div><button class="user-btn secondary" type="button" onclick="loadAdminData(true)">Tải lại dữ liệu</button></div>
+              <div class="admin-payment-summary" aria-label="Tóm tắt thanh toán"><div><span>Đã gửi xác nhận</span><strong id="adPaymentSubmitted">0</strong></div><div><span>Chờ chuyển khoản</span><strong id="adPaymentAwaiting">0</strong></div><div><span>Đã xử lý</span><strong id="adPaymentResolved">0</strong></div></div>
+              <article class="tbl-card admin-data-workspace">
+                <div class="tbl-head"><div><span class="admin-section-eyebrow">Yêu cầu gần đây</span><h3>Thanh toán (<span id="adPaymentCount">0</span>)</h3></div><div class="tbl-head-actions"><input type="search" class="tbl-search" id="adPaymentSearch" placeholder="Mã, email hoặc ghi chú..." oninput="filterAdminPayments(this.value)" aria-label="Tìm yêu cầu thanh toán" /></div></div>
+                <div class="admin-table-scroll"><table class="mobile-card-table"><thead><tr><th>Mã</th><th>Người dùng</th><th>Gói</th><th>Số tiền</th><th>Trạng thái</th><th>Chuyển lúc</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody id="adPaymentBody"><tr><td colspan="8" class="tbl-empty">Đang tải yêu cầu thanh toán...</td></tr></tbody></table></div>
                 <div class="tbl-pagination" id="adPaymentPagination"></div>
-              </div>
+              </article>
             </section>
 
-            <section
-              class="admin-panel"
-              id="adminPanelSystem"
-              data-admin-panel="system"
-              role="tabpanel"
-              hidden
-            >
-              <div class="tbl-card">
-                <div class="tbl-head">
-                  <h3>
-                    🌐 Tên miền hệ thống (<span id="adDomainCount">0</span>)
-                  </h3>
-                  <input
-                    type="text"
-                    class="tbl-search"
-                    id="adDomainSearch"
-                    placeholder="Tìm domain..."
-                    oninput="filterAdminDomains(this.value)"
-                  />
-                </div>
-                <div
-                  class="card-p"
-                  style="border-bottom: 1px solid var(--border)"
-                >
-                  <div class="fg" style="margin-bottom: 0">
-                    <div>
-                      <label class="fl">Hostname</label>
-                      <input
-                        type="text"
-                        class="fi"
-                        id="adminDomainHost"
-                        placeholder="go.boclink.click"
-                      />
-                    </div>
-                    <div>
-                      <label class="fl">Nhãn hiển thị</label>
-                      <input
-                        type="text"
-                        class="fi"
-                        id="adminDomainLabel"
-                        placeholder="Domain chính"
-                      />
-                    </div>
-                    <div>
-                      <label class="fl">Verify</label>
-                      <select class="fi" id="adminDomainVerify">
-                        <option value="verified">Verified</option>
-                        <option value="pending">Pending</option>
-                        <option value="failed">Failed</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label class="fl">Hết hạn</label>
-                      <input type="date" class="fi" id="adminDomainExpiry" />
-                    </div>
-                  </div>
-                  <div class="user-actions" style="margin-top: 10px">
-                    <label
-                      style="
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
-                        color: var(--text2);
-                        font-size: 13px;
-                      "
-                    >
-                      <input type="checkbox" id="adminDomainPrimary" />
-                      Đặt làm domain chính
-                    </label>
-                    <button
-                      class="user-btn primary"
-                      type="button"
-                      id="adminDomainAddBtn"
-                      onclick="addAdminDomain()"
-                    >
-                      Thêm domain
-                    </button>
-                  </div>
-                </div>
-                <div style="overflow-x: auto">
-                  <table class="mobile-card-table">
-                    <thead>
-                      <tr>
-                        <th>Domain</th>
-                        <th>Nhãn</th>
-                        <th>Chính</th>
-                        <th>Trạng thái</th>
-                        <th>Verify</th>
-                        <th>Hết hạn</th>
-                        <th>Ngày tạo</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody id="adDomainBody">
-                      <tr>
-                        <td colspan="8" class="tbl-empty">⏳ Đang tải...</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-
-            <section
-              class="admin-panel"
-              id="adminPanelLogs"
-              data-admin-panel="logs"
-              role="tabpanel"
-              hidden
-            >
-              <div class="tbl-card">
-                <div class="tbl-head">
-                  <div>
-                    <h3>
-                      🧭 Redirect gần đây (<span id="adRedirectCount">0</span>)
-                    </h3>
-                    <p
-                      style="
-                        margin: 6px 0 0;
-                        font-size: 12px;
-                        color: var(--text3);
-                      "
-                    >
-                      Nguồn log:
-                      <code id="adRedirectLogFile">logs/redirect.log</code>
-                    </p>
-                  </div>
-                  <button
-                    class="user-btn"
-                    type="button"
-                    id="adminRedirectReloadBtn"
-                    onclick="loadAdminRedirects(true)"
-                  >
-                    Tải lại
-                  </button>
-                </div>
-                <div style="overflow-x: auto">
-                  <table class="mobile-card-table">
-                    <thead>
-                      <tr>
-                        <th>Thời gian</th>
-                        <th>Mode</th>
-                        <th>Code</th>
-                        <th>UA</th>
-                        <th>Status</th>
-                        <th>Target</th>
-                        <th>Request</th>
-                      </tr>
-                    </thead>
-                    <tbody id="adRedirectBody">
-                      <tr>
-                        <td colspan="7" class="tbl-empty">⏳ Đang tải...</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div class="tbl-pagination" id="adRedirectPagination"></div>
+            <section class="admin-panel" id="adminPanelSystem" data-admin-panel="system" role="tabpanel" hidden>
+              <div class="admin-panel-heading"><div><span class="admin-section-eyebrow">Hạ tầng liên kết</span><h2>Domain hệ thống</h2><p>Thêm hostname, theo dõi xác minh và kiểm soát domain mặc định.</p></div><span class="admin-panel-count"><strong id="adDomainCount">0</strong> domain</span></div>
+              <div class="admin-system-layout">
+                <aside class="admin-domain-composer"><div class="admin-composer-heading"><span class="admin-section-eyebrow">Thêm mới</span><h3>Kết nối domain</h3><p>Nhập cấu hình cơ bản, sau đó cập nhật trạng thái xác minh trong danh sách.</p></div><div class="admin-domain-form"><div><label class="fl">Hostname</label><input type="text" class="fi" id="adminDomainHost" placeholder="go.boclink.click" /></div><div><label class="fl">Nhãn hiển thị</label><input type="text" class="fi" id="adminDomainLabel" placeholder="Domain chính" /></div><div class="admin-domain-form-row"><div><label class="fl">Xác minh</label><select class="fi" id="adminDomainVerify"><option value="verified">Đã xác minh</option><option value="pending">Đang chờ</option><option value="failed">Thất bại</option></select></div><div><label class="fl">Hết hạn</label><input type="date" class="fi" id="adminDomainExpiry" /></div></div><label class="admin-primary-check"><input type="checkbox" id="adminDomainPrimary" /><span>Đặt làm domain chính</span></label><button class="user-btn primary" type="button" id="adminDomainAddBtn" onclick="addAdminDomain()">Thêm domain</button></div></aside>
+                <article class="tbl-card admin-data-workspace admin-domain-table"><div class="tbl-head"><div><span class="admin-section-eyebrow">Danh mục</span><h3>Domain đang quản lý</h3></div><input type="search" class="tbl-search" id="adDomainSearch" placeholder="Tìm domain..." oninput="filterAdminDomains(this.value)" aria-label="Tìm domain" /></div><div class="admin-table-scroll"><table class="mobile-card-table"><thead><tr><th>Domain</th><th>Nhãn</th><th>Chính</th><th>Trạng thái</th><th>Xác minh</th><th>Hết hạn</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody id="adDomainBody"><tr><td colspan="8" class="tbl-empty">Đang tải domain...</td></tr></tbody></table></div></article>
               </div>
             </section>
           </div>
 
-
           <!-- LINKS -->
           <div class="page" id="page-links">
-            <div class="ph">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
-                <div>
-                  <h1>Quản lý liên kết</h1>
-                  <p>Tất cả link đã tạo</p>
-                </div>
+            <div class="ph links-page-header">
+              <div class="links-page-heading">
+                <h1>Liên kết</h1>
+                <p>Quản lý, sao chép và theo dõi toàn bộ liên kết</p>
+              </div>
+              <div class="links-page-actions">
                 <button
-                  class="user-btn secondary"
+                  class="links-reload-button"
                   type="button"
                   id="linksReloadBtn"
                   onclick="reloadLinksPageData()"
                 >
+                  <span class="links-action-icon links-action-icon-refresh" aria-hidden="true"></span>
                   Tải lại
+                </button>
+                <button
+                  class="links-create-button"
+                  type="button"
+                  onclick="navigate('create')"
+                >
+                  <span class="links-action-icon links-action-icon-plus" aria-hidden="true"></span>
+                  Tạo liên kết
                 </button>
               </div>
             </div>
-            <div class="links-overview-strip">
-              <div class="links-overview-card">
-                <span>Tổng hiển thị</span>
-                <strong id="linksVisibleCount">0</strong>
-                <small id="linksSummaryMeta">0 link thường • 0 link lab</small>
+
+            <section class="links-command-summary" aria-label="Tổng quan liên kết">
+              <div class="links-summary-primary">
+                <span>Đang hiển thị</span>
+                <div>
+                  <strong id="linksVisibleCount">0</strong>
+                  <small>liên kết</small>
+                </div>
               </div>
-              <div class="links-overview-card">
-                <span>Nhịp lọc</span>
+              <div class="links-summary-item">
+                <span>Phân loại</span>
+                <strong id="linksSummaryMeta">0 link thường · 0 link lab</strong>
+              </div>
+              <div class="links-summary-item links-summary-filter">
+                <span>Bộ lọc hiện tại</span>
                 <strong id="linksFilterState">Tất cả liên kết</strong>
-                <small>Sắp xếp mới nhất trước, trộn chung theo ngày tạo.</small>
               </div>
-            </div>
+            </section>
+
             <div class="tbl-card links-unified-card">
               <div class="tbl-head links-unified-head">
                 <div>
-                  <div class="tool-kicker">Link Inventory</div>
-                  <h3>Danh sách liên kết (<span id="linkCountLabel">0</span>)</h3>
-                  <p class="links-unified-subcopy">
-                    Gồm cả link thường và link lab trong cùng một luồng quản lý.
-                  </p>
+                  <h3>
+                    Danh sách liên kết
+                    <span class="links-count-inline" id="linkCountLabel">0</span>
+                  </h3>
                 </div>
-                <input
-                  type="text"
-                  class="tbl-search"
-                  id="tblSearch"
-                  placeholder="Tìm kiếm link, tiêu đề hoặc URL nguồn..."
-                  oninput="filterTable(this.value)"
-                />
               </div>
-              <div class="links-filter-stack">
-                <div class="links-filter-row">
+
+              <div class="links-command-toolbar" aria-label="Tìm kiếm và lọc liên kết">
+                <div class="links-search-control">
+                  <span class="links-search-icon" aria-hidden="true"></span>
+                  <input
+                    type="search"
+                    class="tbl-search"
+                    id="tblSearch"
+                    aria-label="Tìm kiếm liên kết"
+                    placeholder="Tìm theo link, tiêu đề hoặc URL nguồn"
+                    oninput="filterTable(this.value)"
+                  />
+                </div>
                 <div class="links-filter-group" aria-label="Lọc theo loại link">
                   <button
                     class="chip active"
@@ -2200,7 +1963,7 @@
                     data-kind-filter="all"
                     onclick="setLinkViewFilter('all', this)"
                   >
-                    Tất cả liên kết
+                    Tất cả
                   </button>
                   <button
                     class="chip"
@@ -2219,11 +1982,12 @@
                     Link lab
                   </button>
                 </div>
-                <div class="links-filter-select-wrap" aria-label="Lọc theo nền tảng">
+                <div class="links-filter-select-wrap">
                   <label class="links-filter-select-label" for="linksPlatformFilter">Nền tảng</label>
                   <select
                     id="linksPlatformFilter"
                     class="links-filter-select"
+                    aria-label="Lọc theo nền tảng"
                     onchange="setLinkFilter(this.value)"
                   >
                     <option value="all">Mọi nền tảng</option>
@@ -2233,8 +1997,8 @@
                     <option value="generic">Khác</option>
                   </select>
                 </div>
-                </div>
               </div>
+
               <div class="link-bulkbar" id="linkBulkBar">
                 <div class="link-bulk-status" id="linkBulkStatus">
                   Đang hiển thị 0 liên kết
@@ -2260,7 +2024,8 @@
                   </button>
                 </div>
               </div>
-              <div style="overflow-x: auto">
+
+              <div class="links-table-scroll">
                 <table class="mobile-card-table">
                   <thead>
                     <tr>
@@ -2269,6 +2034,7 @@
                           <input
                             type="checkbox"
                             id="tblSelectAll"
+                            aria-label="Chọn tất cả liên kết đang hiển thị"
                             onchange="toggleSelectAllVisibleLinks(this.checked)"
                           />
                           <span></span>
@@ -2280,19 +2046,18 @@
                       <th>Nền tảng</th>
                       <th>Clicks</th>
                       <th>Ngày tạo</th>
-                      <th></th>
+                      <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody id="tblBody">
                     <tr>
-                      <td colspan="8" class="tbl-empty">⏳ Đang tải...</td>
+                      <td colspan="8" class="tbl-empty">Đang tải dữ liệu…</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             </div>
           </div>
-
           <!-- STATS PAGE -->
           <div class="page" id="page-stats">
             <div class="ph">
@@ -2330,7 +2095,7 @@
                     class="sc-icon"
                     style="background: rgba(59, 130, 246, 0.12)"
                   >
-                    📊
+                    01
                   </div>
                 </div>
                 <div class="sc-val" id="stTotalClicks">0</div>
@@ -2343,24 +2108,11 @@
                     class="sc-icon"
                     style="background: rgba(34, 197, 94, 0.12)"
                   >
-                    🔥
+                    02
                   </div>
                 </div>
                 <div class="sc-val" id="stClicksToday">0</div>
                 <div class="sc-sub">Trong ngày</div>
-              </div>
-              <div class="sc">
-                <div class="sc-top">
-                  <span class="sc-lbl">Tổng link</span>
-                  <div
-                    class="sc-icon"
-                    style="background: rgba(139, 92, 246, 0.12)"
-                  >
-                    🔗
-                  </div>
-                </div>
-                <div class="sc-val" id="stTotalLinks">0</div>
-                <div class="sc-sub">Đã tạo</div>
               </div>
               <div class="sc">
                 <div class="sc-top">
@@ -2369,7 +2121,7 @@
                     class="sc-icon"
                     style="background: rgba(245, 158, 11, 0.12)"
                   >
-                    📅
+                    03
                   </div>
                 </div>
                 <div class="sc-val" id="stLinksToday">0</div>
@@ -2457,10 +2209,10 @@
             </div>
           </div>
 
-          <div class="page" id="page-account">
+          <div class="page" id="page-account" data-account-view="profile">
             <div class="ph">
               <h1>Tài khoản</h1>
-              <p>Quản lý hồ sơ, bảo mật, preset affiliate và AI cho video</p>
+              <p>Thông tin cá nhân, bảo mật và thiết lập liên kết của bạn</p>
             </div>
             <div class="account-shell">
               <section class="account-hero">
@@ -2475,7 +2227,7 @@
                     <span class="account-avatar-badge" id="accountHeroPlan">FREE</span>
                   </div>
                   <div class="account-hero-copy">
-                    <div class="account-kicker">BocLink ID</div>
+                    <div class="account-kicker">Hồ sơ BocLink</div>
                     <h2 id="accountHeroName">Tài khoản cá nhân</h2>
                     <div class="account-hero-email" id="accountHeroEmail">user@example.com</div>
                     <div class="account-hero-meta">
@@ -2489,26 +2241,38 @@
                     type="button"
                     onclick="navigate('bio')"
                   >
-                    Mở bio public
+                    Xem trang cá nhân
                   </button>
                   <button
                     class="user-btn primary"
                     type="button"
                     onclick="scrollAccountToSecurity()"
                   >
-                    Bảo mật tài khoản
+                    Thiết lập bảo mật
                   </button>
                 </div>
               </section>
-              <div class="account-section-nav">
-                <button class="account-section-chip" type="button" onclick="scrollToAccountSection('profile')">Hồ sơ</button>
-                <button class="account-section-chip" type="button" onclick="scrollToAccountSection('security')">Bảo mật</button>
-                <button class="account-section-chip" type="button" onclick="scrollToAccountSection('settings')">Cài đặt</button>
-                <button class="account-section-chip danger" type="button" onclick="scrollToAccountSection('danger')">Vùng nguy hiểm</button>
+              <div class="account-section-nav" aria-label="Các mục tài khoản">
+                <button class="account-section-chip active" data-account-section="profile" aria-current="page" type="button" onclick="scrollToAccountSection('profile')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>
+                  <span><b>Hồ sơ</b><small>Thông tin cá nhân</small></span>
+                </button>
+                <button class="account-section-chip" data-account-section="security" type="button" onclick="scrollToAccountSection('security')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z"></path><path d="m9.5 12 1.7 1.7 3.6-4"></path></svg>
+                  <span><b>Bảo mật</b><small>2FA và thiết bị</small></span>
+                </button>
+                <button class="account-section-chip" data-account-section="settings" type="button" onclick="scrollToAccountSection('settings')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
+                  <span><b>Cài đặt</b><small>Liên kết và AI</small></span>
+                </button>
+                <button class="account-section-chip danger" data-account-section="danger" type="button" onclick="scrollToAccountSection('danger')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z"></path><path d="M12 9v4M12 16.5v.5"></path></svg>
+                  <span><b>Vùng nguy hiểm</b><small>Phiên và dữ liệu</small></span>
+                </button>
               </div>
 
               <div class="account-stack">
-                <div class="account-grid">
+                <div class="account-grid" id="accountPrimaryGrid">
                 <section class="account-card" id="accountProfileSection">
                   <div class="account-card-head">
                     <div>
@@ -2851,7 +2615,7 @@
                           placeholder="https://vt.tiktok.com/..."
                         />
                         <div class="account-note">
-                          Chỉ dùng cho popup TikTok 20 giây trong Lab khi mở từ iPhone/Facebook. Android vẫn dùng link affiliate TikTok mặc định ở trên để tạo OneLink.
+                          Chỉ dùng cho popup TikTok 2 giây trong Lab khi mở từ iPhone/Facebook. Android vẫn dùng link affiliate TikTok mặc định ở trên để tạo OneLink.
                         </div>
                       </div>
                     </div>
@@ -2903,7 +2667,7 @@
                 </div>
                 </section>
 
-                <div class="account-grid account-grid--equal">
+                <div class="account-grid account-grid--equal" id="accountDangerGrid">
                   <section class="account-card" id="accountSessionSection">
                     <div class="account-card-head">
                       <div>
@@ -2956,59 +2720,60 @@
             </div>
           </div>
 
-          <div class="page" id="page-payment">
+          <div class="page" id="page-payment" data-current-plan="free">
             <div class="ph">
               <h1>Thanh toán</h1>
-              <p>Theo dõi gói hiện tại, tạo yêu cầu nâng cấp và xem lịch sử thanh toán gần đây</p>
+              <p>Quản lý gói, yêu cầu nâng cấp và lịch sử giao dịch</p>
             </div>
-            <div class="account-shell">
-              <section class="account-hero">
-                <div class="account-hero-main">
-                  <div
-                    class="account-avatar account-avatar--xl"
-                    id="paymentPageAvatar"
-                  >
-                    ₫
-                  </div>
-                  <div class="account-hero-copy">
-                    <div class="account-kicker">Billing Center</div>
-                    <h2>Gói dịch vụ & lịch sử thanh toán</h2>
-                    <div class="account-hero-meta">
+            <div class="account-shell billing-workspace">
+              <section class="billing-summary" aria-labelledby="billingSummaryTitle">
+                <div class="billing-summary-main">
+                  <div class="billing-summary-mark" id="paymentPageAvatar" aria-hidden="true">₫</div>
+                  <div class="billing-summary-copy">
+                    <div class="billing-eyebrow">Gói hiện tại</div>
+                    <div class="billing-summary-title">
+                      <h2 id="billingSummaryTitle">Gói <span id="paymentPlanName">Free</span></h2>
+                      <span class="billing-plan-chip" id="paymentPagePlanChip">FREE</span>
+                    </div>
+                    <p id="paymentPlanSummary">Phù hợp cho nhu cầu tạo link cơ bản</p>
+                    <div class="billing-summary-meta">
                       <span id="paymentPageEmail">user@example.com</span>
-                      <span id="paymentPagePlanChip">FREE</span>
                       <span id="paymentPageRole">USER</span>
                     </div>
                   </div>
                 </div>
-                <div class="account-hero-actions">
-                  <button
-                    class="user-btn secondary"
-                    type="button"
-                    onclick="openAccountSection('profile')"
-                  >
-                    Về tài khoản
-                  </button>
-                  <button
-                    class="user-btn primary"
-                    type="button"
-                    id="billingUpgradeBtn"
-                    onclick="openPaymentCenter()"
-                  >
-                    Thanh toán / nâng cấp
-                  </button>
+                <div class="billing-summary-side">
+                  <div class="billing-summary-price">
+                    <span>Chi phí hàng tháng</span>
+                    <strong id="paymentPlanPrice">0đ</strong>
+                  </div>
+                  <div class="account-hero-actions">
+                    <button class="user-btn primary" type="button" id="billingUpgradeBtn" onclick="openPaymentCenter()">
+                      Quản lý thanh toán
+                    </button>
+                    <button class="user-btn secondary" type="button" onclick="openAccountSection('profile')">
+                      Cài đặt tài khoản
+                    </button>
+                  </div>
+                </div>
+                <div class="billing-tier-route" id="billingTierRoute" aria-label="Các cấp gói dịch vụ">
+                  <span data-billing-tier="free"><i></i>Free</span>
+                  <span data-billing-tier="pro"><i></i>Pro</span>
+                  <span data-billing-tier="business"><i></i>Business</span>
                 </div>
               </section>
 
               <section class="billing-plan-section" id="billingPlansSection" aria-labelledby="billingPlansTitle">
                 <div class="billing-plan-heading">
                   <div>
-                    <div class="account-kicker">Chọn gói</div>
-                    <h2 id="billingPlansTitle">So sánh gói dịch vụ</h2>
+                    <div class="billing-eyebrow">Gói dịch vụ</div>
+                    <h2 id="billingPlansTitle">Chọn gói phù hợp với nhịp làm việc</h2>
                   </div>
-                  <p>Nâng cấp và theo dõi thanh toán trong cùng một nơi.</p>
+                  <p>So sánh giới hạn và tính năng trước khi tạo yêu cầu nâng cấp</p>
                 </div>
                 <div class="pricing-grid">
                   <div class="plan-card" id="planFreeCard">
+                    <div class="plan-index">01</div>
                     <div class="plan-name">Free</div>
                     <div class="plan-price">0<span>đ/tháng</span></div>
                     <div class="plan-desc">Bắt đầu với nhu cầu cơ bản</div>
@@ -3021,7 +2786,8 @@
                     <button class="btn-plan free-btn" id="planFreeBtn" type="button">Gói hiện tại</button>
                   </div>
                   <div class="plan-card featured" id="planProCard">
-                    <div class="plan-featured-badge">Phổ biến</div>
+                    <div class="plan-index">02</div>
+                    <div class="plan-featured-badge">Đề xuất</div>
                     <div class="plan-name plan-name-brand">Pro</div>
                     <div class="plan-price">99.000<span>đ/tháng</span></div>
                     <div class="plan-desc">Dành cho affiliate làm việc hằng ngày</div>
@@ -3032,10 +2798,11 @@
                       <li><span class="ck">✓</span> Upload ảnh và custom alias</li>
                     </ul>
                     <button class="btn-plan pro-btn" id="planProBtn" type="button" onclick="contactUpgrade('pro')">
-                      Nâng cấp Pro →
+                      Nâng cấp Pro
                     </button>
                   </div>
                   <div class="plan-card" id="planBizCard">
+                    <div class="plan-index">03</div>
                     <div class="plan-name plan-name-business">Business</div>
                     <div class="plan-price">299.000<span>đ/tháng</span></div>
                     <div class="plan-desc">Dành cho team và agency</div>
@@ -3046,84 +2813,83 @@
                       <li><span class="ck">✓</span> API và hỗ trợ ưu tiên</li>
                     </ul>
                     <button class="btn-plan biz-btn" id="planBizBtn" type="button" onclick="contactUpgrade('business')">
-                      Nâng cấp Business →
+                      Nâng cấp Business
                     </button>
                   </div>
                 </div>
               </section>
 
-              <section class="account-card" id="accountBillingSection">
+              <section class="account-card billing-ledger" id="accountBillingSection">
                 <div class="account-card-head">
                   <div>
-                    <h3>Tổng quan thanh toán</h3>
-                    <p>
-                      Xem trạng thái gói hiện tại, tạo yêu cầu mới và rà lại lịch sử giao dịch đã gửi.
-                    </p>
+                    <div class="billing-eyebrow">Hoạt động</div>
+                    <h3>Yêu cầu và giao dịch</h3>
+                    <p>Theo dõi trạng thái xử lý và các khoản thanh toán gần đây</p>
                   </div>
                 </div>
-                <div class="account-billing-grid">
-                  <div class="account-billing-stat">
-                    <span>Gói hiện tại</span>
-                    <strong id="billingCurrentPlan">FREE</strong>
+                <div class="billing-ledger-grid">
+                  <div class="billing-request-pane">
+                    <div class="account-billing-grid">
+                      <div class="account-billing-stat">
+                        <span>Gói hiện tại</span>
+                        <strong id="billingCurrentPlan">FREE</strong>
+                      </div>
+                      <div class="account-billing-stat">
+                        <span>Vai trò</span>
+                        <strong id="billingCurrentRole">user</strong>
+                      </div>
+                      <div class="account-billing-stat">
+                        <span>Trạng thái</span>
+                        <strong id="billingStatus">Dùng thử</strong>
+                      </div>
+                    </div>
+                    <div class="billing-promo" id="billingPromo">
+                      Gói Pro mở khóa deeplink, custom OG preview và upload ảnh
+                    </div>
+                    <div class="billing-note" id="billingNote">
+                      Quét QR, chuyển khoản và gửi xác nhận để admin duyệt
+                    </div>
+                    <div class="billing-request-status" id="billingRequestStatus">
+                      Chưa có yêu cầu thanh toán nào gần đây
+                    </div>
+                    <div class="billing-actions">
+                      <button class="user-btn primary" type="button" onclick="openPaymentCenter('pro')">
+                        Gia hạn Pro
+                      </button>
+                      <button class="user-btn secondary" type="button" onclick="openPaymentCenter('business')">
+                        Chuyển sang Business
+                      </button>
+                    </div>
                   </div>
-                  <div class="account-billing-stat">
-                    <span>Vai trò</span>
-                    <strong id="billingCurrentRole">user</strong>
+                  <div class="billing-history-pane">
+                    <div class="billing-history-head">
+                      <h4>Lịch sử gần đây</h4>
+                      <span>Giao dịch mới nhất ở trên</span>
+                    </div>
+                    <div class="account-table-wrap">
+                      <table class="account-table mobile-card-table">
+                        <thead>
+                          <tr>
+                            <th>ID giao dịch</th>
+                            <th>Gói</th>
+                            <th>Trạng thái</th>
+                            <th>Số tiền</th>
+                            <th>Ngày</th>
+                          </tr>
+                        </thead>
+                        <tbody id="accountBillingHistoryBody">
+                          <tr>
+                            <td colspan="5" class="tbl-empty">Chưa có lịch sử thanh toán</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <div class="account-billing-stat">
-                    <span>Trạng thái</span>
-                    <strong id="billingStatus">Dùng thử</strong>
-                  </div>
-                </div>
-                <div class="billing-actions">
-                  <button
-                    class="user-btn primary"
-                    type="button"
-                    onclick="openPaymentCenter('pro')"
-                  >
-                    Mở gói Pro
-                  </button>
-                  <button
-                    class="user-btn secondary"
-                    type="button"
-                    onclick="openPaymentCenter('business')"
-                  >
-                    Mở gói Business
-                  </button>
-                </div>
-                <div class="billing-promo" id="billingPromo">
-                  Gói Pro mở khóa deeplink, custom OG preview và upload ảnh.
-                </div>
-                <div class="billing-note" id="billingNote">
-                  Mở modal thanh toán để quét QR, chuyển khoản và gửi xác nhận cho admin duyệt.
-                </div>
-                <div class="billing-note" id="billingRequestStatus">
-                  Chưa có yêu cầu thanh toán nào gần đây.
-                </div>
-                <div class="account-table-wrap">
-                  <table class="account-table mobile-card-table">
-                    <thead>
-                      <tr>
-                        <th>ID giao dịch</th>
-                        <th>Gói</th>
-                        <th>Trạng thái</th>
-                        <th>Số tiền</th>
-                        <th>Ngày</th>
-                      </tr>
-                    </thead>
-                    <tbody id="accountBillingHistoryBody">
-                      <tr>
-                        <td colspan="5" class="tbl-empty">Chưa có lịch sử thanh toán.</td>
-                      </tr>
-                    </tbody>
-                  </table>
                 </div>
               </section>
-
             </div>
           </div>
-
-        </div>
+        </main>
         <!-- /content -->
       </div>
       <!-- /app-body -->
@@ -3339,7 +3105,7 @@
         </div>
         <div class="lab-shared-settings-grid">
           <div>
-            <label class="fl" for="labSharedOverlayImageInput">Ảnh popup 3 giây</label>
+            <label class="fl" for="labSharedOverlayImageInput">Ảnh popup Shopee 15 giây</label>
             <input class="fi" id="labSharedOverlayImageInput" type="url" placeholder="https://..." />
             <div class="lab-shared-upload-row">
               <button id="labSharedOverlayImagePickerBtn" class="btn-cancel lab-shared-upload-btn" type="button" onclick="triggerLabSharedImagePicker('overlayImage')">
@@ -3350,14 +3116,14 @@
             </div>
           </div>
           <div>
-            <label class="fl" for="labSharedOverlay20ImageInput">Ảnh popup 20 giây</label>
+            <label class="fl" for="labSharedOverlay20ImageInput">Ảnh popup TikTok 2 giây</label>
             <input class="fi" id="labSharedOverlay20ImageInput" type="url" placeholder="https://..." />
             <div class="lab-shared-upload-row">
               <button id="labSharedOverlay20ImagePickerBtn" class="btn-cancel lab-shared-upload-btn" type="button" onclick="triggerLabSharedImagePicker('overlay20sImage')">
                 Chọn ảnh từ máy
               </button>
               <input id="labSharedOverlay20ImageFileInput" class="lab-shared-file-input" type="file" accept="image/*" onchange="handleLabSharedImagePicked('overlay20sImage', this)" />
-              <span class="lab-shared-upload-status" id="labSharedOverlay20ImageStatus">Để trống nếu muốn dùng lại ảnh popup 3 giây.</span>
+              <span class="lab-shared-upload-status" id="labSharedOverlay20ImageStatus">Để trống nếu muốn dùng lại ảnh popup Shopee 15 giây.</span>
             </div>
           </div>
           <div class="lab-shared-settings-span-2">
@@ -3368,15 +3134,15 @@
                 Chọn ảnh từ máy
               </button>
               <input id="labSharedOverlay300ImageFileInput" class="lab-shared-file-input" type="file" accept="image/*" onchange="handleLabSharedImagePicked('overlay300sImage', this)" />
-              <span class="lab-shared-upload-status" id="labSharedOverlay300ImageStatus">Để trống nếu muốn dùng lại ảnh popup 3 giây.</span>
+              <span class="lab-shared-upload-status" id="labSharedOverlay300ImageStatus">Để trống nếu muốn dùng lại ảnh popup Shopee 15 giây.</span>
             </div>
           </div>
           <div class="lab-shared-settings-span-2">
-            <label class="fl" for="labSharedPopup3UrlInput">Link popup 3 giây</label>
+            <label class="fl" for="labSharedPopup3UrlInput">Link popup Shopee 15 giây</label>
             <input class="fi" id="labSharedPopup3UrlInput" type="url" placeholder="https://..." />
           </div>
           <div class="lab-shared-settings-span-2">
-            <label class="fl" for="labSharedPopup3IosFbUrlInput">Link popup 3 giây opaanlp cho iPhone/Facebook</label>
+            <label class="fl" for="labSharedPopup3IosFbUrlInput">Link popup Shopee 15 giây opaanlp cho iPhone/Facebook</label>
             <input class="fi" id="labSharedPopup3IosFbUrlInput" type="url" placeholder="https://shopee.vn/opaanlp/..." />
           </div>
           <div class="lab-shared-settings-span-2">
@@ -3422,7 +3188,7 @@
     >
       <div class="modal">
         <div class="modal-head">
-          <h3>✏️ Chỉnh sửa liên kết</h3>
+          <h3>Chỉnh sửa liên kết</h3>
           <div class="modal-close" onclick="closeEditModal()">✕</div>
         </div>
 
@@ -3458,8 +3224,8 @@
               id="editLinkType"
               onchange="onEditLinkTypeChange()"
             >
-              <option value="direct">🔗 Trực tiếp</option>
-              <option value="deeplink">📱 Deeplink App</option>
+              <option value="direct">Trực tiếp</option>
+              <option value="deeplink">Deeplink App</option>
               <option value="video">🎬 Video Overlay</option>
             </select>
           </div>
@@ -3624,7 +3390,7 @@
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261126-vt-lab-autofill"></script>
+    <script src="/app.js?v=20261201-admin-four-tabs-v32"></script>
   </body>
 </html>
 

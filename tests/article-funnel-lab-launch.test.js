@@ -245,7 +245,7 @@ test("admin article funnel lab keeps TikTok popup 20s on direct launch urls inst
   );
 });
 
-test("admin article funnel lab auto-wraps TikTok popup 20s links with BAuo and fires the timer at 7 seconds", () => {
+test("admin article funnel lab auto-wraps TikTok popup links with BAuo and fires the timer at 2 seconds", () => {
   const templateHtml = fs.readFileSync(
     path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
     "utf8",
@@ -267,11 +267,11 @@ test("admin article funnel lab auto-wraps TikTok popup 20s links with BAuo and f
   );
   assert.match(
     templateHtml,
-    /timer20s = setTimeout\(\(\) => openOverlay\("20s"\), 7000\);/,
+    /timer20s = setTimeout\(\(\) => openOverlay\("20s"\), 2000\);/,
   );
 });
 
-test("admin article funnel lab only schedules popup 3s when the 3s link is a Shopee target", () => {
+test("admin article funnel lab schedules the Shopee popup after 15 seconds", () => {
   const templateHtml = fs.readFileSync(
     path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
     "utf8",
@@ -283,7 +283,7 @@ test("admin article funnel lab only schedules popup 3s when the 3s link is a Sho
   );
   assert.match(
     templateHtml,
-    /if \(shouldEnableStageOverlay\("3s"\)\) \{\s+timer3s = setTimeout\(\(\) => openOverlay\("3s"\), 3000\);\s+\}/s,
+    /if \(shouldEnableStageOverlay\("3s"\)\) \{\s+timer3s = setTimeout\(\(\) => openOverlay\("3s"\), 15000\);\s+\}/s,
   );
   assert.match(
     templateHtml,
@@ -390,4 +390,79 @@ test("admin article funnel lab preserves the selected lab id in embedded draft s
     templateHtml,
     /function buildDraftSnapshot\(\) \{\s+return \{\s+config:\s*getExportPayload\(\),\s+__draft_meta:/s,
   );
+});
+
+test("embedded lab keeps a stable desktop workbench and content-sized mobile flow", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+
+  assert.match(
+    templateHtml,
+    /grid-template-columns: minmax\(520px, 0\.86fr\) minmax\(640px, 1\.14fr\)/,
+  );
+  assert.match(
+    templateHtml,
+    /@media \(min-width: 1181px\)[\s\S]*?body\.embed-mode \.editor,[\s\S]*?overflow-y: auto/,
+  );
+  assert.match(
+    templateHtml,
+    /const height = Math\.max\(document\.body\.scrollHeight, 0\)/,
+  );
+  assert.doesNotMatch(
+    templateHtml,
+    /id="linkSection" open/,
+  );
+  assert.doesNotMatch(
+    templateHtml,
+    /id="contentBlocksSection" open/,
+  );
+});
+test("embedded lab keeps source-managed state quiet and action hierarchy clear", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+
+  assert.match(templateHtml, /Source sync and primary action polish v15/);
+  assert.match(templateHtml, /class="source-managed-mark" aria-hidden="true"/);
+  assert.match(templateHtml, /Đang đồng bộ với URL nguồn/);
+  assert.match(
+    templateHtml,
+    /#generatePreviewLinkBtn \{[\s\S]*?background-color: var\(--studio-paper\) !important/,
+  );
+  assert.match(
+    templateHtml,
+    /@media \(max-width: 420px\)[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/,
+  );
+});
+test("embedded article preview uses one visual card surface", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+
+  assert.match(templateHtml, /Keep a single visual surface around the article preview/);
+  assert.match(
+    templateHtml,
+    /body\.embed-mode \.phone,[\s\S]*?padding: 0;[\s\S]*?border: 0;[\s\S]*?background: transparent;/,
+  );
+  assert.match(
+    templateHtml,
+    /body\.embed-mode \.phone-screen \{[\s\S]*?border-radius: 14px;/,
+  );
+});
+
+test("lab editor explains the current Shopee 15s and TikTok 2s popup timing", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+
+  assert.match(templateHtml, /Shopee 15 giây/);
+  assert.match(templateHtml, /TikTok 2 giây/);
+  assert.doesNotMatch(templateHtml, /Dùng 3 giây mặc định/);
+  assert.doesNotMatch(templateHtml, /Link funnel 3 giây mặc định/);
+  assert.doesNotMatch(templateHtml, /luồng 3 giây và 10 giây/);
 });

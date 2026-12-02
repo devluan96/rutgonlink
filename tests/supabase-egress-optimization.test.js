@@ -42,7 +42,7 @@ test("notification bell UI and active polling are removed", () => {
   assert.doesNotMatch(appSource, /stopRealtimeNotificationLoop\(/);
 });
 
-test("admin overview avoids unbounded click and link reads", () => {
+test("admin overview skips click aggregation and click-ranked link reads", () => {
   assert.match(
     apiSource,
     /ADMIN_STATS_RESPONSE_CACHE_TTL_MS = Math\.max\([\s\S]{0,120}?\|\| 120000,/s,
@@ -52,18 +52,19 @@ test("admin overview avoids unbounded click and link reads", () => {
     /async getAdminTotals\(options = \{\}[\s\S]{0,900}?includeClickTotal = options\?\.includeClickTotal !== false/s,
   );
   assert.match(
-    dbSource,
-    /async getAdminTopLinks\(limit = 5\)[\s\S]{0,500}?\.limit\(safeLimit\)/s,
-  );
-  assert.match(
     apiSource,
     /database\.getAdminTotals\(\{ includeClickTotal: false \}\)/,
   );
-  assert.match(apiSource, /database\.getAdminTopLinks\(5\)/);
-  assert.match(
-    apiSource,
-    /getAdminArticleFunnelClickAnalyticsRows\(\{[\s\S]{0,120}?limit: 1000,[\s\S]{0,80}?days: 30,/s,
+  const adminRoute = apiSource.slice(
+    apiSource.indexOf('app.get("/api/admin/stats"'),
+    apiSource.indexOf('app.get("/api/domains"'),
   );
+  assert.doesNotMatch(adminRoute, /getAdminTopLinks|getAdminClickAnalytics/);
+  const adminTodayStats = dbSource.slice(
+    dbSource.indexOf("async getAdminTodayStats()"),
+    dbSource.indexOf("async getArticleFunnelClickStats"),
+  );
+  assert.doesNotMatch(adminTodayStats, /from\('clicks'\)|countArticleFunnelClicks/);
 });
 
 test("user stats summary route exists for lightweight notification polling", () => {
@@ -74,7 +75,7 @@ test("user stats summary route exists for lightweight notification polling", () 
   assert.match(apiSource, /const compactMode = String\(req\.query\.compact \|\| ""\)\.trim\(\) === "1";/);
   assert.match(
     apiSource,
-    /database\.getArticleFunnelClickAnalyticsRows\(userId, \{/,
+    /getStatsAnalyticsWithFallback\([\s\S]{0,120}?database,[\s\S]{0,120}?\{ days: 1, timings \}/,
   );
   assert.match(
     apiSource,
@@ -82,7 +83,7 @@ test("user stats summary route exists for lightweight notification polling", () 
   );
   assert.match(
     apiSource,
-    /getClickAnalyticsSummary\(\s*userId,\s*guestSessionId,\s*\{[\s\S]{0,80}?days:\s*1,/,
+    /async function getStatsAnalyticsWithFallback\([\s\S]{0,500}?database\.getClickAnalyticsSummary\(/,
   );
   assert.match(
     apiSource,
@@ -157,9 +158,10 @@ test("stats routes use soft timeouts for slow analytics queries on live data", (
     apiSource,
     /measureAsyncTimingWithSoftTimeout\(\s*"analyticsSummaryRpc"/,
   );
+  assert.doesNotMatch(apiSource, /measureAsyncTimingWithSoftTimeout\(\s*"labAnalyticsRows"/);
   assert.match(
     apiSource,
-    /measureAsyncTimingWithSoftTimeout\(\s*"labAnalyticsRows"/,
+    /"funnelClicksFallback"[\s\S]{0,260}?getArticleFunnelClickAnalyticsRows/,
   );
   assert.doesNotMatch(apiSource, /analyticsYesterdaySummaryRpc|labAnalyticsYesterdayRows/);
 });
@@ -200,10 +202,18 @@ test("billing config is lazy-loaded instead of preloading on app boot", () => {
     appSource,
     /function renderAccountPage\(\) \{[\s\S]{0,1200}?void loadBillingData\(\);/s,
   );
-  assert.match(
-    appSource,
-    /function renderPaymentPage\(\) \{[\s\S]{0,800}?void loadBillingData\(\);/s,
+  const renderPaymentPageStart = appSource.indexOf(
+    "function renderPaymentPage() {",
   );
+  const renderPaymentPageEnd = appSource.indexOf(
+    "\nfunction ",
+    renderPaymentPageStart + 1,
+  );
+  const renderPaymentPageSource = appSource.slice(
+    renderPaymentPageStart,
+    renderPaymentPageEnd,
+  );
+  assert.match(renderPaymentPageSource, /void loadBillingData\(\);/);
   assert.doesNotMatch(
     appSource,
     /async function showApp\(\) \{[\s\S]{0,400}?loadBillingData\(\)/s,
