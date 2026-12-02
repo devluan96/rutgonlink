@@ -21,7 +21,7 @@ test("billing uses one payment workspace and keeps direct and legacy URLs compat
   assert.ok(appJs.includes('card.classList.toggle("is-current", isCurrent)'));
   assert.ok(appCss.includes("Billing workspace v20"));
   assert.ok(apiIndex.includes('"/payment"'));
-  assert.ok(indexHtml.includes("app.css?v=20261202-mobile-tab-scroll-v33"));
+  assert.ok(indexHtml.includes("app.css?v=20261202-dark-sidebar-v34"));
   assert.ok(indexHtml.includes("app.js?v=20261201-admin-four-tabs-v32"));
 });
 
@@ -127,7 +127,7 @@ test("create tab presents one responsive studio for standard and lab links", () 
   assert.match(appJs, /Đang kiểm tra\.\.\./);
   assert.match(appJs, /pending \? "Đang kiểm tra\.\.\." : "Kiểm tra"/);
   assert.match(appCss, /min-height: 112px;/);
-  assert.match(indexHtml, /app\.css\?v=20261202-mobile-tab-scroll-v33/);
+  assert.match(indexHtml, /app\.css\?v=20261202-dark-sidebar-v34/);
 });
 test("created-link result keeps long source URLs compact and inspectable", () => {
   const resultCss = appCss.slice(appCss.indexOf("Compact created-link result v18"));
@@ -151,7 +151,7 @@ test("account workspace focuses each task and hides inactive panels", () => {
   assert.match(appJs, /account-affiliate-source-links/);
   assert.match(appCss, /Affiliate settings workspace v23/);
   assert.match(appCss, /#page-account \[hidden\] \{[\s\S]*?display: none !important;/);
-  assert.match(indexHtml, /app\.css\?v=20261202-mobile-tab-scroll-v33/);
+  assert.match(indexHtml, /app\.css\?v=20261202-dark-sidebar-v34/);
   assert.match(indexHtml, /app\.js\?v=20261201-admin-four-tabs-v32/);
 });
 test("QR creation exposes one primary create action", () => {
@@ -235,7 +235,7 @@ test("mobile content removes only redundant or empty surfaces", () => {
 });
 
 test("mobile navigation renders as individually floating buttons", () => {
-  assert.match(indexHtml, /app\.css\?v=20261202-mobile-tab-scroll-v33/);
+  assert.match(indexHtml, /app\.css\?v=20261202-dark-sidebar-v34/);
   assert.match(appCss, /Individually floating mobile navigation buttons v12/);
   assert.match(appCss, /#appScreen \.sidebar,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
   assert.match(appCss, /#appScreen \.sidebar \.sitem\[data-mobile-tab\] \{[\s\S]*?height: 58px;[\s\S]*?box-shadow:/);
