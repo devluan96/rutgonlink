@@ -45,6 +45,6 @@ test("admin workspaces adapt to narrow screens and reduced motion", () => {
 test("admin overview and payment summaries use live payload data", () => {
   assert.doesNotMatch(appJs, /fetch\("\/api\/admin\/users\/location-analytics"\)/);
   assert.match(appJs, /const paymentSummary = adminPayments\.reduce\(/);
-  assert.match(indexHtml, /app\.css\?v=20261201-admin-four-tabs-v32/);
+  assert.match(indexHtml, /app\.css\?v=20261202-sidebar-alignment-v35/);
   assert.match(indexHtml, /app\.js\?v=20261201-admin-four-tabs-v32/);
 });

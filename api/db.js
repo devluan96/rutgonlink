@@ -410,11 +410,21 @@ function finalizePlatformDistributionRows(
     }));
 }
 
+function decodeAnalyticsGeoText(input) {
+  const value = String(input || '').trim();
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function finalizeGeoCountryRows(rows = [], { detailed = false } = {}) {
   return (Array.isArray(rows) ? rows : []).map((row) => {
     const countryCode = normalizeAnalyticsCountryCode(row?.country_code);
     const countryName =
-      String(row?.country_name || '').trim() ||
+      decodeAnalyticsGeoText(row?.country_name) ||
       getCountryNameFromCode(countryCode) ||
       'Không rõ';
     const normalized = {
@@ -428,7 +438,7 @@ function finalizeGeoCountryRows(rows = [], { detailed = false } = {}) {
     }
     return {
       ...normalized,
-      city: String(row?.city || '').trim() || 'Không rõ',
+      city: decodeAnalyticsGeoText(row?.city) || 'Không rõ',
       city_clicks: Math.max(Number(row?.city_clicks) || 0, 0),
     };
   });
@@ -513,26 +523,26 @@ function finalizeClickAnalyticsSummaryPayload(summary = {}) {
   };
 }
 
+function getArticleFunnelClickSelectExpr({
+  includeAll = false,
+  fieldsMode = 'full',
+} = {}) {
+  const baseColumnsByMode = {
+    full:
+      'article_funnel_id,route_slug,stage_key,ip,user_agent,referrer,country_code,country_name,city,clicked_at',
+    analytics_min:
+      'article_funnel_id,route_slug,stage_key,ip,user_agent,country_code,country_name,city,clicked_at',
+    stats_min: 'article_funnel_id,stage_key,ip,user_agent,clicked_at',
+  };
+  const baseColumns =
+    baseColumnsByMode[fieldsMode] || baseColumnsByMode.full;
+  return includeAll
+    ? baseColumns
+    : `${baseColumns},article_funnels!inner(created_by_user_id)`;
+}
+
 async function init() {
   const sb = getClient();
-
-  function getArticleFunnelClickSelectExpr({
-    includeAll = false,
-    fieldsMode = 'full',
-  } = {}) {
-    const baseColumnsByMode = {
-      full:
-        'article_funnel_id,route_slug,stage_key,ip,user_agent,referrer,country_code,country_name,city,clicked_at',
-      analytics_min:
-        'article_funnel_id,route_slug,stage_key,ip,user_agent,clicked_at',
-      stats_min: 'article_funnel_id,stage_key,ip,user_agent,clicked_at',
-    };
-    const baseColumns =
-      baseColumnsByMode[fieldsMode] || baseColumnsByMode.full;
-    return includeAll
-      ? baseColumns
-      : `${baseColumns},article_funnels!inner(created_by_user_id)`;
-  }
 
   async function countArticleFunnelClicks({
     userId = null,
@@ -2711,5 +2721,6 @@ module.exports = {
     isMissingColumnError,
     normalizeClickAnalyticsOptions,
     finalizeClickAnalyticsSummaryPayload,
+    getArticleFunnelClickSelectExpr,
   },
 };

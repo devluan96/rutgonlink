@@ -22,7 +22,7 @@ test('finalizeClickAnalyticsSummaryPayload enriches platform metadata and percen
           country_code: 'VN',
           country_name: 'Việt Nam',
           clicks: 8,
-          city: 'Ho Chi Minh City',
+          city: 'R%E1%BA%A1ch%20Gi%C3%A1',
           city_clicks: 5,
         },
       ],
@@ -70,6 +70,7 @@ test('finalizeClickAnalyticsSummaryPayload enriches platform metadata and percen
   assert.equal(summary.platforms.today_distribution[0].clicks_today, 2);
   assert.equal(summary.geo.countries[0].country_name_en, 'Vietnam');
   assert.equal(summary.geo.unique_top_countries[0].country_name_en, 'Vietnam');
+  assert.equal(summary.geo.top_countries[0].city, 'Rạch Giá');
   assert.deepEqual(summary.recent_buckets, [
     { bucket_started_at: '2026-07-01T10:00:00.000Z', clicks: 3 },
     { bucket_started_at: '2026-07-01T10:15:00.000Z', clicks: 7 },
