@@ -5978,6 +5978,9 @@ function buildDirectLaunchConfig(targetUrl) {
     direct_ios_fb_url: directIosFbUrl,
     direct_ios_browser_url: directWebUrl,
     direct_android_url: directAndroidUrl,
+    direct_android_browser_url: isTikTok
+      ? buildTikTokVRedirectUrl(directWebUrl)
+      : directAndroidUrl,
     direct_android_intent_url: isShopee
       ? buildShopeeAndroidIntentUrl(directWebUrl)
       : "",
@@ -6047,6 +6050,12 @@ function applyArticleFunnelStageDirectOverrides(
     }
     if (autoWrappedOneLink) {
       config.direct_android_url = autoWrappedOneLink;
+      const browserTikTokTarget =
+        iosInAppOverride || persistedTikTokIosFbOverride ||
+        config.direct_web_url || config.target_url || "";
+      config.direct_android_browser_url = buildTikTokVRedirectUrl(
+        browserTikTokTarget,
+      );
     }
   }
 
@@ -6953,6 +6962,9 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
             stage.direct_ios_browser_url || "",
           ).trim(),
           direct_android_url: String(stage.direct_android_url || "").trim(),
+          direct_android_browser_url: String(
+            stage.direct_android_browser_url || "",
+          ).trim(),
           direct_android_intent_url: String(
             stage.direct_android_intent_url || "",
           ).trim(),
@@ -8201,11 +8213,14 @@ ${ogImageTag}
   }
 
   function isInAppBrowser() {
-    return isFacebookInAppBrowser() || /ZaloApp/i.test(getUserAgent());
+    return /FBAN|FBAV|FB_IAB|FBIOS|FB4A|ZaloApp|Instagram|Line|TikTok|MicroMessenger/i.test(getUserAgent());
   }
 
   function shouldGateFacebookInAppVisit() {
-    return isFacebookInAppBrowser() && isSupportedMobileDevice();
+    return (
+      (isFacebookInAppBrowser() && isSupportedMobileDevice()) ||
+      (isAndroidDevice() && isInAppBrowser())
+    );
   }
 
   function hasTikTokIosInAppDirectLaunch(stage) {
@@ -8233,7 +8248,7 @@ ${ogImageTag}
   }
 
   function tryOpenExternalBrowserFromFacebook() {
-    if (!isFacebookInAppBrowser() || location.protocol !== 'https:') return false;
+    if (!isInAppBrowser() || location.protocol !== 'https:') return false;
     if (isIOSDevice()) {
       var safariUrl = 'x-safari-https://' + location.host + location.pathname + location.search + location.hash;
       setTimeout(function(){
@@ -8589,7 +8604,13 @@ ${ogImageTag}
             ? (stage.direct_ios_fb_url || getNativePopupDirectAppLaunchUrl(stage) || stage.direct_ios_browser_url || stage.direct_web_url || stage.target_url || '')
             : (stage.direct_ios_browser_url || stage.direct_web_url || stage.target_url || '');
         }
-        return stage.direct_web_url || stage.direct_android_url || stage.target_url || '';
+        return isAndroidDevice()
+          ? (
+              isInAppBrowser()
+                ? (stage.direct_android_url || stage.direct_web_url || stage.target_url || "")
+                : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_web_url || stage.target_url || "")
+            )
+          : (stage.direct_web_url || stage.direct_android_url || stage.target_url || "");
       }
       return stage.direct_web_url || stage.target_url || '';
     }
@@ -8840,7 +8861,11 @@ ${ogImageTag}
                     : tiktokBrowserTarget
                 )
               : isAndroid
-                ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                ? (
+                    isInApp
+                      ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                      : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                  )
                 : tiktokBrowserTarget
           )
         : (
@@ -14390,7 +14415,11 @@ body{overflow-x:hidden}
                     : tiktokBrowserTarget
                 )
               : isAndroid
-                ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                ? (
+                    isInApp
+                      ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                      : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                  )
                 : tiktokBrowserTarget
           )
         : (

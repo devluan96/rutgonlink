@@ -1438,7 +1438,52 @@ async function saveBioConfig() {
   toast("✅ Đã lưu cấu hình Bio", "ok");
 }
 
+const ACCENT_COLOR_OPTIONS = Object.freeze([
+  "cobalt",
+  "teal",
+  "violet",
+  "coral",
+  "lime",
+  "amber",
+]);
+
+function syncAccentColorOptions() {
+  document.querySelectorAll("[data-accent-option]").forEach((button) => {
+    const isActive =
+      button.dataset.accentOption ===
+      document.documentElement.dataset.accent;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+}
+
+function applyAccentColor(accent) {
+  const nextAccent = ACCENT_COLOR_OPTIONS.includes(accent) ? accent : "cobalt";
+  localStorage.setItem("rutgonlink-accent", nextAccent);
+  document.documentElement.dataset.accent = nextAccent;
+  syncAccentColorOptions();
+}
+
+function setAccentColor(accent) {
+  applyAccentColor(accent);
+  document.activeElement?.blur();
+  closeUserPopup();
+  const labels = {
+    cobalt: "Cobalt",
+    teal: "Teal",
+    violet: "Violet",
+    coral: "Coral",
+    lime: "Lime",
+    amber: "Amber",
+  };
+  toast("Đã đổi màu chủ đạo sang " + (labels[accent] || "màu đã chọn"), "ok");
+}
+
+function loadAccentPreference() {
+  applyAccentColor(localStorage.getItem("rutgonlink-accent") || "cobalt");
+}
 function loadThemePreference() {
+  loadAccentPreference();
   applyTheme(localStorage.getItem("rutgonlink-theme") || appTheme || "light");
 }
 
@@ -5168,6 +5213,9 @@ function renderAdminOverviewTrend() {
   }
 
   if (adminOverviewChartInst) adminOverviewChartInst.destroy();
+  const accentColor =
+    getComputedStyle(document.documentElement).getPropertyValue("--accent-base").trim() ||
+    "#2563eb";
   adminOverviewChartInst = new Chart(canvas, {
     type: "line",
     data: {
@@ -5176,8 +5224,8 @@ function renderAdminOverviewTrend() {
         {
           label: "User mới",
           data: userSeries,
-          borderColor: "#8b5cf6",
-          backgroundColor: "rgba(139, 92, 246, 0.14)",
+          borderColor: accentColor,
+          backgroundColor: accentColor,
           tension: 0.35,
           fill: false,
           pointRadius: 3,

@@ -22,6 +22,11 @@
           const storedTheme = localStorage.getItem("rutgonlink-theme");
           if (storedTheme === "dark" || storedTheme === "light") {
             document.documentElement.dataset.theme = storedTheme;
+          const storedAccent = localStorage.getItem("rutgonlink-accent");
+          const allowedAccents = ["cobalt", "teal", "violet", "coral", "lime", "amber"];
+          if (allowedAccents.includes(storedAccent)) {
+            document.documentElement.dataset.accent = storedAccent;
+          }
           }
         } catch {}
       })();
@@ -875,6 +880,20 @@
               <button class="tb-lang-btn active" type="button" data-lang-option="vi" onclick="setAppLanguage('vi')">VI</button>
               <button class="tb-lang-btn" type="button" data-lang-option="en" onclick="setAppLanguage('en')">EN</button>
             </div>
+          </div>
+        </div>
+        <div class="user-popup-theme-colors" aria-label="Chọn màu chủ đạo">
+          <div class="user-popup-preference-label">
+            <strong>Màu chủ đạo</strong>
+            <span>Áp dụng cho sáng và tối</span>
+          </div>
+          <div class="theme-color-grid" role="group" aria-label="Bảng màu giao diện">
+            <button type="button" class="theme-color-option" data-accent-option="cobalt" onclick="setAccentColor('cobalt')" aria-label="Xanh cobalt" title="Xanh cobalt"><span style="--swatch:#2563eb"></span><small>Cobalt</small></button>
+            <button type="button" class="theme-color-option" data-accent-option="teal" onclick="setAccentColor('teal')" aria-label="Xanh teal" title="Xanh teal"><span style="--swatch:#0f766e"></span><small>Teal</small></button>
+            <button type="button" class="theme-color-option" data-accent-option="violet" onclick="setAccentColor('violet')" aria-label="Tím violet" title="Tím violet"><span style="--swatch:#7c3aed"></span><small>Violet</small></button>
+            <button type="button" class="theme-color-option" data-accent-option="coral" onclick="setAccentColor('coral')" aria-label="Đỏ coral" title="Đỏ coral"><span style="--swatch:#e25555"></span><small>Coral</small></button>
+            <button type="button" class="theme-color-option" data-accent-option="lime" onclick="setAccentColor('lime')" aria-label="Xanh lime" title="Xanh lime"><span style="--swatch:#65a30d"></span><small>Lime</small></button>
+            <button type="button" class="theme-color-option" data-accent-option="amber" onclick="setAccentColor('amber')" aria-label="Cam amber" title="Cam amber"><span style="--swatch:#d97706"></span><small>Amber</small></button>
           </div>
         </div>
         <div hidden aria-hidden="true">

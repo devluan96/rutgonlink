@@ -692,3 +692,17 @@ test("applyArticleFunnelStageDirectOverrides preserves a published TikTok iPhone
 
   assert.equal(config.direct_ios_fb_url, publishedIosTarget);
 });
+
+test("TikTok short-share popup exposes a tiktokv VT browser URL for Android", () => {
+  const shortShareUrl = "https://vt.tiktok.com/ZTRESTORE/";
+  const config = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    __testUtils.buildOverlayLaunchConfig(shortShareUrl),
+    {},
+  );
+
+  assert.equal(
+    config.direct_android_browser_url,
+    `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(shortShareUrl)}`,
+  );
+});
