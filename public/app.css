@@ -19269,3 +19269,544 @@ html[data-theme="light"] #page-dashboard .dashboard-action-dock-head span {
 html[data-theme="light"] #page-dashboard .text-action {
   color: var(--brand-d);
 }
+ /* Unslop pass: quiet dashboard chrome; the signal route remains the color moment. */
+#appScreen .sidebar {
+  background: var(--bg2) !important;
+  background-image: none !important;
+  border-right: 1px solid var(--border);
+  box-shadow: none !important;
+}
+
+#appScreen .sitem {
+  color: var(--text2);
+}
+
+#appScreen .sitem:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+#appScreen .sitem.active {
+  background: var(--accent-surface);
+  color: var(--shell-accent-strong);
+  box-shadow: none;
+}
+
+#page-dashboard .dashboard-welcome-panel,
+#page-dashboard .dashboard-primary-actions,
+#page-dashboard .sc,
+#page-dashboard > .chart-card,
+#page-dashboard > .dashboard-activity-card {
+  box-shadow: none;
+}
+
+#page-dashboard .dashboard-summary-grid {
+  gap: 16px;
+}
+
+#page-dashboard .sc {
+  border-color: var(--border);
+}
+
+#page-dashboard .dashboard-activity-card .text-action {
+  color: var(--text2);
+}
+
+@media (max-width: 1024px) {
+  #appScreen .sidebar {
+    background: var(--bg2) !important;
+  }
+}
+
+/* Accent theme picker: one persisted color, tuned for both light and dark surfaces. */
+html {
+  --accent-base: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.14);
+  --accent-soft-strong: rgba(37, 99, 235, 0.24);
+  --accent-contrast: #ffffff;
+}
+
+html[data-theme="dark"] {
+  --accent-base: #60a5fa;
+  --accent-strong: #3b82f6;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+  --accent-soft-strong: rgba(96, 165, 250, 0.28);
+}
+
+html[data-accent="cobalt"] {
+  --accent-base: #2563eb;
+  --accent-strong: #1d4ed8;
+}
+html[data-accent="teal"] {
+  --accent-base: #0f766e;
+  --accent-strong: #115e59;
+}
+html[data-theme="dark"][data-accent="teal"] {
+  --accent-base: #2dd4bf;
+  --accent-strong: #14b8a6;
+}
+html[data-accent="violet"] {
+  --accent-base: #7c3aed;
+  --accent-strong: #6d28d9;
+}
+html[data-theme="dark"][data-accent="violet"] {
+  --accent-base: #a78bfa;
+  --accent-strong: #8b5cf6;
+}
+html[data-accent="coral"] {
+  --accent-base: #e25555;
+  --accent-strong: #c2414d;
+}
+html[data-theme="dark"][data-accent="coral"] {
+  --accent-base: #fb7185;
+  --accent-strong: #f43f5e;
+}
+html[data-accent="lime"] {
+  --accent-base: #65a30d;
+  --accent-strong: #4d7c0f;
+}
+html[data-theme="dark"][data-accent="lime"] {
+  --accent-base: #a3e635;
+  --accent-strong: #84cc16;
+}
+html[data-accent="amber"] {
+  --accent-base: #d97706;
+  --accent-strong: #b45309;
+}
+html[data-theme="dark"][data-accent="amber"] {
+  --accent-base: #fbbf24;
+  --accent-strong: #f59e0b;
+}
+
+html[data-accent] {
+  --color-primary: var(--accent-base);
+  --color-primary-strong: var(--accent-strong);
+  --color-secondary: var(--accent-base);
+  --color-tertiary: var(--accent-strong);
+  --brand: var(--accent-base);
+  --brand-d: var(--accent-strong);
+  --shell-accent: var(--accent-base);
+  --shell-accent-strong: var(--accent-strong);
+  --reference-accent: var(--accent-base);
+  --reference-accent-strong: var(--accent-strong);
+  --accent-surface: var(--accent-soft);
+  --accent-surface-soft: color-mix(in srgb, var(--accent-base) 10%, transparent);
+  --accent-surface-weak: color-mix(in srgb, var(--accent-base) 4%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent-base) 28%, transparent);
+  --accent-border-strong: color-mix(in srgb, var(--accent-base) 46%, transparent);
+  --reference-accent-soft: color-mix(in srgb, var(--accent-base) 12%, transparent);
+  --reference-accent-strong: var(--accent-strong);
+  --brand-glow-soft: color-mix(in srgb, var(--accent-base) 18%, transparent);
+}
+
+.user-popup-theme-colors {
+  display: grid;
+  gap: 10px;
+  margin: 12px 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg3);
+}
+
+.theme-color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-color-option {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 3px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.theme-color-option:hover,
+.theme-color-option:focus-visible,
+.theme-color-option.active {
+  border-color: var(--accent-base);
+  background: var(--accent-surface);
+  color: var(--text);
+}
+
+.theme-color-option > span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--swatch) 18%, transparent);
+}
+
+.theme-color-option small {
+  font-size: 10px;
+  line-height: 1;
+}
+
+html[data-theme="dark"] .theme-color-option {
+  color: var(--text2);
+}
+
+@media (max-width: 540px) {
+  .theme-color-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+#appScreen .sidebar,
+#appScreen .sitem.active,
+#appScreen .dashboard-create-tile,
+#appScreen .btn-primary,
+#appScreen .button-primary,
+#appScreen .btn-brand {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+/* Accent overrides for legacy high-specificity shell rules. */
+html[data-accent] {
+  --accent-soft: color-mix(in srgb, var(--accent-base) 16%, transparent);
+  --accent-soft-strong: color-mix(in srgb, var(--accent-base) 28%, transparent);
+  --accent-surface: var(--accent-soft);
+}
+
+html[data-theme="dark"] #appScreen .sidebar .sitem[data-mobile-tab].active,
+html[data-theme="light"] #appScreen .sidebar .sitem[data-mobile-tab].active {
+  background: var(--accent-surface) !important;
+  color: var(--accent-strong) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #appScreen .sidebar .sitem[data-mobile-tab="create"],
+html[data-theme="dark"] #appScreen .sidebar .sitem[data-mobile-tab="create"].active,
+html[data-theme="light"] #appScreen .sidebar .sitem[data-mobile-tab="create"],
+html[data-theme="light"] #appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+  background: var(--accent-base) !important;
+  color: var(--accent-contrast) !important;
+}
+
+/* The dashboard signal route follows the selected accent too. */
+html[data-accent] {
+  --signal-accent: var(--accent-base);
+  --signal-accent-strong: var(--accent-strong);
+  --signal-accent-soft: var(--accent-surface);
+  --signal-line-strong: color-mix(in srgb, var(--accent-base) 28%, transparent);
+  --signal-focus: color-mix(in srgb, var(--accent-base) 34%, transparent);
+}
+
+/* Signal tokens live on the app shell, so mirror the global accent there. */
+html[data-accent] #appScreen {
+  --signal-accent: var(--accent-base);
+  --signal-accent-strong: var(--accent-strong);
+  --signal-accent-soft: var(--accent-surface);
+  --signal-line-strong: color-mix(in srgb, var(--accent-base) 28%, transparent);
+  --signal-focus: color-mix(in srgb, var(--accent-base) 34%, transparent);
+}
+/* Accent consistency for every workspace surface, including legacy admin/team rules. */
+html[data-accent] #appScreen .sidebar .sitem.active {
+  background: var(--accent-surface) !important;
+  color: var(--accent-strong) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-accent] #appScreen .sidebar .sitem[data-mobile-tab="create"],
+html[data-accent] #appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+  background: var(--accent-base) !important;
+  color: var(--accent-contrast) !important;
+  border-color: var(--accent-base) !important;
+}
+
+html[data-accent] #page-admin {
+  --admin-accent: var(--accent-base);
+  --admin-accent-soft: var(--accent-surface);
+  --admin-accent-line: var(--accent-border);
+}
+
+html[data-accent] #page-admin .admin-tab-btn.active,
+html[data-accent] #page-admin .admin-overview-range-btn.active {
+  color: var(--accent-contrast);
+  border-color: var(--accent-border-strong);
+  background: var(--accent-base);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--accent-base) 22%, transparent);
+}
+
+html[data-accent] #page-admin .admin-overview-range-btn.active {
+  color: var(--accent-strong);
+  background: var(--accent-surface);
+  box-shadow: none;
+}
+
+html[data-accent] #page-admin .admin-tab-btn:hover,
+html[data-accent] #page-admin .admin-overview-range-btn:hover {
+  border-color: var(--accent-border-strong);
+}
+
+html[data-accent] #page-account .account-section-chip.active {
+  border-color: var(--accent-border);
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+}
+
+html[data-accent] #page-account .account-section-chip:focus-visible,
+html[data-accent] #page-admin button:focus-visible,
+html[data-accent] #page-team button:focus-visible {
+  outline-color: var(--accent-base);
+}
+
+html[data-accent] #page-team .team-template-flag,
+html[data-accent] #page-team .team-template-source-item.active {
+  border-color: var(--accent-border);
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+}
+
+html[data-accent] #page-team .team-template-source-trigger.open,
+html[data-accent] #page-team .team-template-source-trigger:hover {
+  border-color: var(--accent-border-strong);
+  color: var(--accent-strong);
+}
+html[data-accent] #page-team .team-section-tab.active {
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+html[data-accent] #page-team .team-section-tab.active small {
+  color: currentColor;
+  opacity: 0.78;
+}
+/* Quiet Rail navigation redesign */
+@media (min-width: 1025px) {
+  #appScreen .sidebar {
+    width: 72px;
+    background: var(--bg2) !important;
+    border-right: 1px solid var(--border);
+    box-shadow: none !important;
+  }
+
+  #appScreen .snav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 16px 10px;
+    scrollbar-width: none;
+  }
+
+  #appScreen .snav::-webkit-scrollbar {
+    display: none;
+  }
+
+  #appScreen .sgroup {
+    display: none;
+  }
+
+  #appScreen .sitem {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--text2);
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+
+  #appScreen .sitem:hover {
+    background: var(--bg3);
+    color: var(--text);
+    transform: translateY(-1px);
+  }
+
+  #appScreen .sitem.active {
+    background: var(--accent-surface) !important;
+    border-color: var(--accent-border) !important;
+    color: var(--accent-strong) !important;
+    box-shadow: inset 3px 0 var(--accent-base) !important;
+  }
+
+  #appScreen .sitem[data-mobile-tab="links"] {
+    margin-top: 12px;
+  }
+
+  #appScreen .sitem[data-mobile-tab="links"]::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: 10px;
+    right: 10px;
+    height: 1px;
+    background: var(--border);
+  }
+
+  #appScreen .sitem svg {
+    width: 18px;
+    height: 18px;
+    opacity: 0.78;
+    stroke-width: 1.8;
+  }
+
+  #appScreen .sitem.active svg {
+    opacity: 1;
+  }
+
+  #appScreen .sitem .slabel {
+    display: none;
+  }
+
+  #appScreen .sitem .sbadge {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 17px;
+    padding: 1px 4px;
+    border: 1px solid var(--bg2);
+    border-radius: 999px;
+    background: var(--accent-base);
+    color: var(--accent-contrast);
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  #appScreen .sfooter {
+    display: none;
+  }
+
+  #appScreen .sitem[data-mobile-tab="create"] {
+    margin-top: 4px;
+    background: var(--accent-base) !important;
+    border-color: var(--accent-base) !important;
+    color: var(--accent-contrast) !important;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-base) 18%, transparent) !important;
+  }
+
+  #appScreen .sitem[data-mobile-tab="create"]:hover {
+    background: var(--accent-strong) !important;
+    border-color: var(--accent-strong) !important;
+    color: var(--accent-contrast) !important;
+    transform: translateY(-1px);
+  }
+}
+/* Hidden navigation items must stay hidden after compact-rail layout rules. */
+#appScreen .sidebar .sitem[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 1025px) {
+  #appScreen .sidebar .sitem:not([hidden]) {
+    visibility: visible;
+  }
+
+  #appScreen .sidebar .sitem.active::before {
+    display: none;
+  }
+
+  #appScreen .sidebar .sitem[data-mobile-tab="create"] + .sitem:not([hidden]) {
+    margin-top: 2px;
+  }
+}'
+
+/* Keep the active rail quiet: its state is already visible without a tooltip. */
+@media (min-width: 1025px) {
+  #appScreen .sitem.active:hover::after,
+  #appScreen .sitem.active:focus-visible::after {
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    pointer-events: none;
+  }
+}
+'
+/* Admin tabs: quiet segmented control, consistent with the app rail. */
+#page-admin .admin-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg3);
+}
+
+#page-admin .admin-tab-btn,
+#page-admin .admin-tab-btn.active {
+  min-height: 56px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text2);
+  box-shadow: none;
+}
+
+#page-admin .admin-tab-btn:hover {
+  transform: none;
+  border-color: var(--accent-border);
+  background: var(--accent-surface-weak);
+  color: var(--text);
+}
+
+html[data-accent] #page-admin .admin-tab-btn.active {
+  border-color: var(--accent-border);
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-base) 8%, transparent);
+}
+
+html[data-theme="dark"] #page-admin .admin-tab-btn.active {
+  color: var(--accent-base);
+}
+
+#page-admin .admin-tab-btn.active small,
+#page-admin .admin-tab-btn.active strong {
+  color: inherit;
+}
+
+@media (max-width: 700px) {
+  #page-admin .admin-tabs {
+    border-radius: 14px;
+    padding: 3px;
+  }
+
+  #page-admin .admin-tab-btn,
+  #page-admin .admin-tab-btn.active {
+    min-height: 52px;
+    padding-inline: 10px;
+  }
+}
+/* Dashboard signal visual follows the selected accent without carrying a purple canvas. */
+html[data-accent] #appScreen {
+  --signal-night: #171c27;
+  --signal-night-soft: #202635;
+  --signal-shadow-md: 0 16px 36px color-mix(in srgb, var(--accent-base) 18%, transparent);
+}
+
+html[data-accent] #page-dashboard .signal-core {
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--accent-base) 30%, transparent);
+}
+
+@media (max-width: 700px) {
+  #page-dashboard .dashboard-signal-stage {
+    min-height: 178px;
+    margin-top: 16px;
+  }
+
+  #page-dashboard .dashboard-welcome-panel {
+    min-height: 276px;
+    padding-block: 20px;
+  }
+
+  #page-dashboard .dashboard-signal-routes {
+    width: 94%;
+  }
+}

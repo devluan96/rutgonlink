@@ -4879,7 +4879,92 @@
         }
       }
     </style>
-  </head>
+
+  <!-- Unslop pass: landing hero restraint -->
+<style id="unslop-landing-pass">
+  .hero::before,
+  .hero::after {
+    display: none;
+  }
+
+  .hero-title {
+    line-height: 0.96;
+    letter-spacing: -0.045em;
+    font-weight: 600;
+  }
+
+  .hero-title .accent,
+  .typed {
+    background: none;
+    color: inherit;
+  }
+
+  .hero-kicker,
+  .hero-typed-note,
+  .hero-pill {
+    background: transparent;
+    box-shadow: none;
+    border-color: rgba(148, 163, 184, 0.28);
+  }
+
+  .hero-kicker,
+  .hero-typed-note {
+    border-radius: 12px;
+  }
+
+  .hero-typed-note {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .hero-form {
+    border-radius: 16px;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.82);
+  }
+
+  .hero-figure-glow {
+    background: #111827;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18);
+  }
+
+  .hero-figure-glow::before {
+    display: none;
+  }
+
+  .hero-figure-card,
+  .hero-figure-panel {
+    box-shadow: none;
+  }
+
+  .hero-figure-floating {
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  }
+
+  .hero-figure-bottom .hero-figure-floating-icon {
+    background: var(--brand-1);
+  }
+
+  @media (max-width: 768px) {
+    .hero-title {
+      font-size: clamp(2.5rem, 12vw, 4rem);
+    }
+
+    .hero-figure {
+      min-height: 520px;
+    }
+  }
+
+  html[data-theme="dark"] .hero-form {
+    background: var(--surface-dark, #161b27);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+</style>
+</head>
 
   <body>
     <header class="site-header">
