@@ -876,31 +876,25 @@ async function main() {
       );
 
       await grantAdminForTest(userId);
-      logSmokeStep("admin redirect log view");
-      await authedPage.goto(`${baseUrl}/admin`, {
+      logSmokeStep("admin control room view");
+      await authedPage.goto(baseUrl + "/admin", {
         waitUntil: "domcontentloaded",
       });
-      await authedPage.waitForSelector("#adRedirectBody");
+      await authedPage.waitForSelector("#adminPanelOverview");
       await authedPage.waitForFunction(() => {
-        const body = document.getElementById("adRedirectBody");
-        if (!body) return false;
-        return body.textContent.trim().length > 0;
+        const totalUsers = document.getElementById("adTotalUsers");
+        return Boolean(totalUsers && totalUsers.textContent.trim().length > 0);
       });
-      const adminRedirectCount = await authedPage.$eval(
-        "#adRedirectCount",
-        (el) => Number(el.textContent.trim()),
-      );
-      assert.ok(adminRedirectCount >= 0);
-      const adminRedirectFile = await authedPage.$eval(
-        "#adRedirectLogFile",
+      const adminAccessState = await authedPage.$eval(
+        ".admin-access-state",
         (el) => el.textContent.trim(),
       );
-      assert.equal(adminRedirectFile, "logs/redirect.log");
-      const adminRedirectText = await authedPage.$eval(
-        "#adRedirectBody",
-        (el) => el.textContent,
+      assert.ok(adminAccessState.length > 0);
+      const adminOverviewVisible = await authedPage.$eval(
+        "#adminPanelOverview",
+        (el) => !el.hidden && el.classList.contains("active"),
       );
-      assert.ok(adminRedirectText.trim().length > 0);
+      assert.equal(adminOverviewVisible, true);
 
       logSmokeStep("final authed create flow");
       await authedPage.goto(`${baseUrl}/create`, {

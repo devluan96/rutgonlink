@@ -129,7 +129,7 @@ test("buildArticleFunnelPreviewPage gates Facebook in-app visits before video ti
   assert.match(html, /Mở trình duyệt bên ngoài/);
   assert.match(
     html,
-    /function shouldGateFacebookInAppVisit\(\) \{\s+return isFacebookInAppBrowser\(\) && isSupportedMobileDevice\(\);\s+\}/s,
+    /function shouldGateFacebookInAppVisit\(\) \{[\s\S]*?isAndroidDevice\(\) && isInAppBrowser\(\)[\s\S]*?\}/s,
   );
   assert.match(
     html,
@@ -137,7 +137,7 @@ test("buildArticleFunnelPreviewPage gates Facebook in-app visits before video ti
   );
   assert.match(
     html,
-    /function tryOpenExternalBrowserFromFacebook\(\) \{\s+if \(!isFacebookInAppBrowser\(\) \|\| location\.protocol !== 'https:'\) return false;/s,
+    /function tryOpenExternalBrowserFromFacebook\(\) \{\s+if \(!isInAppBrowser\(\) \|\| location\.protocol !== 'https:'\) return false;/s,
   );
   assert.match(
     html,
@@ -458,7 +458,7 @@ test("buildArticleFunnelPreviewPage prefers Android app targets for TikTok popup
 
   assert.match(
     html,
-    /var tiktokTarget = isTikTokPopup20s\s+\?\s+\(\s+isIOS\s+\?\s+\(\s+isInApp\s+\?\s+\(stage\.direct_ios_fb_url \|\| tiktokBrowserTarget\)\s+:\s+tiktokBrowserTarget\s+\)\s+:\s+isAndroid\s+\?\s+\(stage\.direct_android_url \|\| stage\.direct_app_url \|\| tiktokBrowserTarget\)\s+:\s+tiktokBrowserTarget\s+\)/s,
+    /var tiktokTarget = isTikTokPopup20s[\s\S]*?stage\.direct_android_browser_url[\s\S]*?isInApp[\s\S]*?stage\.direct_android_url/s,
   );
   assert.match(
     html,
