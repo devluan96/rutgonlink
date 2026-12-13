@@ -119,6 +119,7 @@ const USER_AUTH_SELECT = [
   'affiliate_tiktok_ios_lab_vt_url',
   'lab_shared_settings_json',
   'can_use_lab',
+  'can_use_facebook_publisher',
   'plan',
   'plan_started_at',
   'plan_expires_at',
@@ -131,7 +132,7 @@ const USER_AUTH_SELECT = [
   'created_at',
 ].join(',');
 const USER_AUTH_LEGACY_SELECT = USER_AUTH_SELECT.split(',')
-  .filter((column) => !['plan_started_at', 'plan_expires_at'].includes(column))
+  .filter((column) => !['plan_started_at', 'plan_expires_at', 'can_use_facebook_publisher'].includes(column))
   .join(',');
 const LINK_DETAIL_SELECT = [
   'id',
@@ -244,6 +245,7 @@ function normalizeLegacyAdminUserRow(row = {}) {
     phone: row.phone || null,
     avatar_url: row.avatar_url || null,
     can_use_lab: !!row.can_use_lab,
+    can_use_facebook_publisher: !!row.can_use_facebook_publisher,
     updated_at: row.updated_at || row.created_at || null,
   };
 }
@@ -705,7 +707,7 @@ async function init() {
         .select(USER_AUTH_SELECT)
         .eq('email', email)
         .maybeSingle();
-      if (isMissingAnyColumnError(error, ['plan_started_at', 'plan_expires_at'])) {
+      if (isMissingAnyColumnError(error, ['plan_started_at', 'plan_expires_at', 'can_use_facebook_publisher'])) {
         ({ data, error } = await sb
           .from('users')
           .select(USER_AUTH_LEGACY_SELECT)
@@ -722,7 +724,7 @@ async function init() {
         .select(USER_AUTH_SELECT)
         .eq('id', id)
         .maybeSingle();
-      if (isMissingAnyColumnError(error, ['plan_started_at', 'plan_expires_at'])) {
+      if (isMissingAnyColumnError(error, ['plan_started_at', 'plan_expires_at', 'can_use_facebook_publisher'])) {
         ({ data, error } = await sb
           .from('users')
           .select(USER_AUTH_LEGACY_SELECT)
@@ -804,6 +806,19 @@ async function init() {
       if (isMissingColumnError(error, 'can_use_lab')) {
         throw new Error(
           'DB schema chưa cập nhật cột can_use_lab. Hãy chạy migration 20260716_add_user_lab_access.sql',
+        );
+      }
+      check(error);
+    },
+
+    async updateUserFacebookPublisherAccess(userId, canUseFacebookPublisher) {
+      const { error } = await sb
+        .from('users')
+        .update({ can_use_facebook_publisher: !!canUseFacebookPublisher })
+        .eq('id', userId);
+      if (isMissingColumnError(error, 'can_use_facebook_publisher')) {
+        throw new Error(
+          'DB schema is missing can_use_facebook_publisher. Run migration 20261213_add_facebook_publisher_access.sql.',
         );
       }
       check(error);
@@ -952,6 +967,7 @@ async function init() {
         'phone',
         'avatar_url',
         'can_use_lab',
+        'can_use_facebook_publisher',
         'plan_started_at',
         'plan_expires_at',
         'updated_at',
