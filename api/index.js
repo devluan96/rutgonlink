@@ -636,6 +636,10 @@ app.get(
   ["/privacy", "/privacy/"],
   serveNoIndexPage(path.join(__dirname, "..", "public", "privacy.html")),
 );
+app.get(
+  ["/account/delete", "/account/delete/"],
+  serveNoIndexPage(path.join(__dirname, "..", "public", "account-delete.html")),
+);
 app.get(["/user/login", "/user/login/"], redirectToCanonical("/login"));
 app.get("/user/login/index.html", redirectToCanonical("/login"));
 app.get(
