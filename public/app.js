@@ -14642,7 +14642,10 @@ window.addEventListener("popstate", () => {
 });
 
 window.addEventListener("load", () => {
-  if (getAppPageFromLocation() === "facebook") void loadFacebookPages();
+  if (getAppPageFromLocation() === "facebook") {
+    initFacebookPublisher();
+    void loadFacebookPages();
+  }
 });
 
 window.addEventListener("hashchange", () => {
