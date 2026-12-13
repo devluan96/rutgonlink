@@ -5729,10 +5729,9 @@ function initFacebookPublisher() {
     if (params.get("facebook_error")) showToast?.(params.get("facebook_error"), "error");
     else showToast?.("Facebook đã kết nối.", "success");
     window.history.replaceState({}, document.title, window.location.pathname);
-    window.setTimeout(() => loadFacebookPages(), 0);
   }
   if (facebookPublisherState.initialized) return;
-  facebookPublisherState.initialized = true;
+  facebookPublisherState.initialized = true;`n  window.setTimeout(() => loadFacebookPages(), 0);
   const content = document.getElementById("facebookPostContent");
   const count = document.getElementById("facebookContentCount");
   content?.addEventListener("input", () => {
