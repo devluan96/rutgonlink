@@ -574,18 +574,77 @@ for (const page of publicResourcePages) {
   );
 }
 app.get(appShellRoutes, requireAppShellSession, serveAppShell);
-app.get("/api/facebook/pages", requireAuth, async (_req, res) => {
-  return res.status(501).json({
-    code: "FACEBOOK_OAUTH_NOT_CONFIGURED",
-    message: "Facebook OAuth chưa được cấu hình cho workspace này.",
-    pages: [],
-  });
+function facebookRedirect(res, params = {}) {
+  const query = new URLSearchParams(params);
+  return res.redirect("/facebook" + (query.toString() ? "?" + query.toString() : ""));
+}
+
+function getFacebookConnection(user) {
+  const connection = user && user.lab_shared_settings_json && user.lab_shared_settings_json.facebook_publisher;
+  return connection && Array.isArray(connection.pages) ? connection : null;
+}
+
+async function graphRequest(pathname, options = {}) {
+  const response = await fetch("https://graph.facebook.com/" + FACEBOOK_GRAPH_VERSION + pathname, options);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.error) {
+    throw new Error((payload.error && payload.error.message) || "Facebook API error (" + response.status + ")");
+  }
+  return payload;
+}
+
+app.get("/api/facebook/oauth/start", requireAuth, (req, res) => {
+  if (!FACEBOOK_APP_ID || !FACEBOOK_APP_SECRET || !FACEBOOK_REDIRECT_URI) {
+    return res.status(503).json({ code: "FACEBOOK_OAUTH_NOT_CONFIGURED", message: "Thiếu cấu hình Facebook OAuth trên server." });
+  }
+  const state = jwt.sign({ purpose: "facebook-oauth", userId: req.currentUser.id }, JWT_SECRET, { expiresIn: "10m" });
+  const oauthUrl = new URL("https://www.facebook.com/" + FACEBOOK_GRAPH_VERSION + "/dialog/oauth");
+  oauthUrl.searchParams.set("client_id", FACEBOOK_APP_ID);
+  oauthUrl.searchParams.set("redirect_uri", FACEBOOK_REDIRECT_URI);
+  oauthUrl.searchParams.set("state", state);
+  oauthUrl.searchParams.set("scope", FACEBOOK_OAUTH_SCOPES);
+  return res.redirect(oauthUrl.toString());
 });
 
-app.post("/api/facebook/publish", requireAuth, async (_req, res) => {
-  return res.status(501).json({
-    code: "FACEBOOK_PUBLISHER_NOT_CONFIGURED",
-    message: "Facebook Publisher chưa được kết nối với Meta Graph API.",
+app.get("/api/facebook/oauth/callback", async (req, res) => {
+  if (req.query.error) return facebookRedirect(res, { facebook_error: String(req.query.error_description || req.query.error) });
+  try {
+    const state = jwt.verify(String(req.query.state || ""), JWT_SECRET);
+    if (state.purpose !== "facebook-oauth") throw new Error("OAuth state không hợp lệ.");
+    const user = await resolveUser(req);
+    if (!user || Number(user.id) !== Number(state.userId)) throw new Error("Phiên đăng nhập BocLink đã hết hạn.");
+    const code = String(req.query.code || "").trim();
+    if (!code) throw new Error("Facebook không trả về authorization code.");
+    const tokenParams = new URLSearchParams({ client_id: FACEBOOK_APP_ID, client_secret: FACEBOOK_APP_SECRET, redirect_uri: FACEBOOK_REDIRECT_URI, code });
+    const tokenPayload = await graphRequest("/oauth/access_token?" + tokenParams.toString());
+    const pagesParams = new URLSearchParams({ fields: "id,name,category,access_token,tasks", access_token: tokenPayload.access_token });
+    const pagesPayload = await graphRequest("/me/accounts?" + pagesParams.toString());
+    const pages = (Array.isArray(pagesPayload.data) ? pagesPayload.data : []).filter((page) => page && page.id && page.access_token).map((page) => ({
+      id: String(page.id),
+      name: String(page.name || "Facebook Page"),
+      category: String(page.category || "Page"),
+      tasks: Array.isArray(page.tasks) ? page.tasks : [],
+      access_token: encryptSensitiveValue(page.access_token),
+    }));
+    const database = await getDb();
+    await database.updateUserProfile(user.id, {
+      lab_shared_settings_json: {
+        ...(user.lab_shared_settings_json || {}),
+        facebook_publisher: { connected_at: new Date().toISOString(), pages },
+      },
+    });
+    return facebookRedirect(res, { facebook_connected: "1" });
+  } catch (error) {
+    console.error("[facebook/oauth/callback]", error.message);
+    return facebookRedirect(res, { facebook_error: error.message || "Không thể kết nối Facebook." });
+  }
+});
+
+app.get("/api/facebook/pages", requireAuth, async (req, res) => {
+  const connection = getFacebookConnection(req.currentUser);
+  return res.json({
+    connected: Boolean(connection),
+    pages: (connection && connection.pages || []).map(({ id, name, category, tasks }) => ({ id, name, category, tasks })),
   });
 });
 const serveAuthHtml = (templatePath) => (_req, res) => {
@@ -1969,6 +2028,44 @@ const upload = multer({
     cb(null, /\.(jpg|jpeg|png|webp|gif)$/i.test(file.originalname)),
 });
 
+app.post("/api/facebook/publish", requireAuth, upload.single("media"), async (req, res) => {
+  try {
+    const connection = getFacebookConnection(req.currentUser);
+    if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Hãy kết nối Facebook trước." });
+    const content = String(req.body && req.body.content || "").trim();
+    const commentLink = String(req.body && req.body.commentLink || "").trim();
+    const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
+    if (!content) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
+    if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Hãy chọn ít nhất một Page." });
+    if (commentLink && !/^https?:\/\//i.test(commentLink)) return res.status(400).json({ message: "Link bình luận không hợp lệ." });
+    const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
+    if (selected.length !== pageIds.length) return res.status(400).json({ message: "Danh sách Page không hợp lệ." });
+    const results = [];
+    for (const page of selected) {
+      const pageToken = decryptSensitiveValue(page.access_token);
+      if (!pageToken) throw new Error("Không đọc được token của Page " + page.name + ".");
+      let post;
+      if (req.file) {
+        const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
+        const form = new FormData();
+        form.append("source", mediaBlob, req.file.originalname);
+        form.append(req.file.mimetype.startsWith("video/") ? "description" : "message", content);
+        form.append("access_token", pageToken);
+        post = await graphRequest("/" + page.id + "/" + (req.file.mimetype.startsWith("video/") ? "videos" : "photos"), { method: "POST", body: form });
+      } else {
+        post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams({ message: content, access_token: pageToken }) });
+      }
+      if (commentLink && post && post.id) {
+        await graphRequest("/" + post.id + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
+      }
+      results.push({ pageId: page.id, pageName: page.name, postId: post && post.id || null });
+    }
+    return res.json({ message: "Đã đăng lên " + results.length + " Page và bình luận link.", results });
+  } catch (error) {
+    console.error("[facebook/publish]", error.message);
+    return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Không thể đăng lên Facebook." });
+  }
+});
 const videoUploadMw = multer({
   storage: VIDEO_REMOTE_UPLOAD_OK
     ? memStorage
@@ -2954,7 +3051,11 @@ const TIKTOK_ANDROID_PACKAGE = "com.ss.android.ugc.trill";
 const TIKTOK_APP_STORE_ID = "1235601864";
 const SHOPEE_ANDROID_PACKAGE = "com.shopee.vn";
 const SHOPEE_APP_STORE_ID = "959841449";
-const FACEBOOK_APP_ID = process.env.FACEBOOK_APP_ID || "1609970790226254";
+const FACEBOOK_APP_ID = (process.env.FACEBOOK_APP_ID || "").trim();
+const FACEBOOK_APP_SECRET = (process.env.FACEBOOK_APP_SECRET || "").trim();
+const FACEBOOK_REDIRECT_URI = (process.env.FACEBOOK_REDIRECT_URI || BASE_URL + "/api/facebook/oauth/callback").trim();
+const FACEBOOK_GRAPH_VERSION = "v27.0";
+const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement";
 const TIKTOK_PRODUCT_PATH_PATTERN =
   /\/(?:view\/product|(?:[a-z]{2}(?:-[a-z]{2})?\/)?pdp)\/(\d+)/i;
 
