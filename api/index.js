@@ -2134,7 +2134,8 @@ app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async 
     const connection = getFacebookConnection(req.currentUser);
     if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Hãy kết nối Facebook trước." });
     const content = String(req.body && req.body.content || "").trim();
-    const commentLinks = String(req.body && req.body.commentLink || "").split(/\r?\n/).map((link) => link.trim()).filter(Boolean);
+    const commentLines = String(req.body && req.body.commentLink || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
     const scheduledAt = String(req.body && req.body.scheduledAt || "").trim();
     const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
     let scheduledPublishTime = null;
@@ -2148,7 +2149,7 @@ app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async 
     }
     if (!content) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
     if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Hãy chọn ít nhất một Page." });
-    if (commentLinks.some((link) => !/^https?:\/\//i.test(link))) return res.status(400).json({ message: "Mỗi link bình luận phải bắt đầu bằng http:// hoặc https://." });
+    if (commentLines.length !== commentLinks.length) return res.status(400).json({ message: "Mỗi dòng bình luận cần có một URL http:// hoặc https://." });
     const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
     if (selected.length !== pageIds.length) return res.status(400).json({ message: "Danh sách Page không hợp lệ." });
     const results = [];
