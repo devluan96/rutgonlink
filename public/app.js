@@ -5819,11 +5819,11 @@ async function loadFacebookPages() {
   const connectButton = document.getElementById("facebookConnectButton");
   if (status) status.classList.add("is-loading");
   try {
-    const response = await fetch("/api/facebook/pages", { credentials: "same-origin" });
+    const response = await fetch("/api/facebook/pages", { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new Error("Facebook OAuth chưa được cấu hình.");
     const payload = await response.json();
     facebookPublisherState.pages = Array.isArray(payload.pages) ? payload.pages : [];
-    facebookPublisherState.connected = true;
+    facebookPublisherState.connected = payload.connected === true;
     if (connectButton) {
       connectButton.textContent = "Kết nối lại";
       connectButton.setAttribute("aria-label", "Kết nối lại Facebook");
@@ -5913,6 +5913,23 @@ async function deleteFacebookCampaign(index) {
   showToast?.(payload.message || "Đã xóa chiến dịch.", "success");
 }
 
+function setFacebookPublishBusy(isBusy) {
+  const button = document.getElementById("facebookPublishButton");
+  if (!button) return;
+  if (isBusy) {
+    if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent || "Đăng lên Page đã chọn";
+    button.disabled = true;
+    button.classList.add("is-loading");
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Đang đăng...";
+  } else {
+    button.disabled = false;
+    button.classList.remove("is-loading");
+    button.removeAttribute("aria-busy");
+    button.textContent = button.dataset.idleLabel || "Đăng lên Page đã chọn";
+  }
+}
+
 async function submitFacebookPublisher() {
   const content = document.getElementById("facebookPostContent")?.value.trim() || "";
   const commentLines = (document.getElementById("facebookCommentLink")?.value || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -5932,15 +5949,19 @@ async function submitFacebookPublisher() {
     if (file.size > 4 * 1024 * 1024) return showToast?.("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
     form.append("media", file);
   }
+  setFacebookPublishBusy(true);
   try {
     const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || "Không thể gửi chiến dịch Facebook.");
     appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN"), results: payload.results || [], scheduledAt: payload.scheduledAt || null });
-    showToast?.("Đã gửi chiến dịch Facebook.", "success");
+    const successMessage = payload.scheduledAt ? `Đã lên lịch đăng cho ${selectedPages.length} Page.` : `Đăng bài thành công trên ${selectedPages.length} Page.`;
+    showToast?.(successMessage, "success");
   } catch (error) {
     appendFacebookHistory({ status: "failed", label: "Chiến dịch chưa được gửi", detail: error.message, time: new Date().toLocaleTimeString("vi-VN") });
     showToast?.(error.message || "Không thể gửi chiến dịch.", "error");
+  } finally {
+    setFacebookPublishBusy(false);
   }
 }
 

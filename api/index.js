@@ -429,7 +429,7 @@ function servePublicTemplate(templatePath, replacements = {}, options = {}) {
 }
 
 function serveAppShell(_req, res) {
-  res.set("Cache-Control", "private, max-age=60, must-revalidate");
+  res.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
   res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   res.sendFile(path.join(__dirname, "..", "public", "index.html"));
 }
@@ -575,6 +575,7 @@ for (const page of publicResourcePages) {
 }
 app.get(appShellRoutes, requireAppShellSession, serveAppShell);
 function facebookRedirect(res, params = {}) {
+  res.set("Cache-Control", "no-store, max-age=0, must-revalidate");
   const query = new URLSearchParams(params);
   return res.redirect("/facebook" + (query.toString() ? "?" + query.toString() : ""));
 }
@@ -641,6 +642,7 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
 });
 
 app.get("/api/facebook/pages", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
   const connection = getFacebookConnection(req.currentUser);
   return res.json({
     connected: Boolean(connection),
