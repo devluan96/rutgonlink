@@ -605,6 +605,15 @@ function getFacebookPublishParameters(scheduledPublishTime) {
   return params;
 }
 
+function getFacebookAttachedMediaParameters(photoId, content, pageToken, scheduledPublishTime) {
+  return {
+    message: content,
+    access_token: pageToken,
+    "attached_media[0]": JSON.stringify({ media_fbid: photoId }),
+    ...getFacebookPublishParameters(scheduledPublishTime),
+  };
+}
+
 app.get("/api/facebook/oauth/start", requireAuth, (req, res) => {
   if (!FACEBOOK_APP_ID || !FACEBOOK_APP_SECRET || !FACEBOOK_REDIRECT_URI) {
     return res.status(503).json({ code: "FACEBOOK_OAUTH_NOT_CONFIGURED", message: "Thiếu cấu hình Facebook OAuth trên server." });
@@ -2174,12 +2183,22 @@ app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async 
         const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
         const form = new FormData();
         form.append("source", mediaBlob, req.file.originalname);
-        form.append(req.file.mimetype.startsWith("video/") ? "description" : "message", content);
+        const isVideo = req.file.mimetype.startsWith("video/");
+        form.append(isVideo ? "description" : "message", content);
         form.append("access_token", pageToken);
-        const publishParams = getFacebookPublishParameters(scheduledPublishTime);
-        form.append("published", publishParams.published);
-        if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
-        post = await graphRequest("/" + page.id + "/" + (req.file.mimetype.startsWith("video/") ? "videos" : "photos"), { method: "POST", body: form });
+        if (isVideo) {
+          const publishParams = getFacebookPublishParameters(scheduledPublishTime);
+          form.append("published", publishParams.published);
+          if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
+          post = await graphRequest("/" + page.id + "/videos", { method: "POST", body: form });
+        } else {
+          // Upload the photo as unpublished media, then create the actual Page Feed story.
+          form.append("published", "false");
+          const photo = await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
+          if (!photo.id) throw new Error("Facebook không trả về photo_id sau khi tải ảnh lên.");
+          const feedParams = getFacebookAttachedMediaParameters(photo.id, content, pageToken, scheduledPublishTime);
+          post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
+        }
       } else {
         const feedParams = { message: content, access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime) };
         post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
@@ -14837,6 +14856,7 @@ module.exports.__testUtils = {
   buildStatsAnalyticsWithRecentBuckets,
   resolveFacebookPublishedPostId,
   getFacebookPublishParameters,
+  getFacebookAttachedMediaParameters,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
