@@ -5819,7 +5819,7 @@ async function loadFacebookPages() {
   const connectButton = document.getElementById("facebookConnectButton");
   if (status) status.classList.add("is-loading");
   try {
-    const response = await fetch("/api/facebook/pages", { credentials: "same-origin", cache: "no-store" });
+    const response = await fetch(`/api/facebook/pages?_=${Date.now()}`, { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new Error("Facebook OAuth chưa được cấu hình.");
     const payload = await response.json();
     facebookPublisherState.pages = Array.isArray(payload.pages) ? payload.pages : [];
@@ -5976,9 +5976,13 @@ function initFacebookPublisher() {
     else showToast?.("Facebook đã kết nối.", "success");
     window.history.replaceState({}, document.title, window.location.pathname);
   }
-  if (facebookPublisherState.initialized) return;
+  const refreshAfterOAuth = params.has("facebook_connected");
+  if (facebookPublisherState.initialized) {
+    if (refreshAfterOAuth) window.setTimeout(() => void loadFacebookPages(), 350);
+    return;
+  }
   facebookPublisherState.initialized = true;
-  window.setTimeout(() => loadFacebookPages(), 0);
+  window.setTimeout(() => loadFacebookPages(), refreshAfterOAuth ? 350 : 0);
   const content = document.getElementById("facebookPostContent");
   const count = document.getElementById("facebookContentCount");
   content?.addEventListener("input", () => {
