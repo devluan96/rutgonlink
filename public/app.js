@@ -14418,6 +14418,10 @@ window.addEventListener("popstate", () => {
   syncRouteFromLocation();
 });
 
+window.addEventListener("load", () => {
+  if (getAppPageFromLocation() === "facebook") void loadFacebookPages();
+});
+
 window.addEventListener("hashchange", () => {
   if (!document.getElementById("appScreen").classList.contains("show")) {
     return;
