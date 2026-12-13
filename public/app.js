@@ -5664,6 +5664,7 @@ function toggleAllFacebookPages(checked) {
 
 async function loadFacebookPages() {
   const status = document.getElementById("facebookConnectionStatus");
+  const connectButton = document.getElementById("facebookConnectButton");
   if (status) status.classList.add("is-loading");
   try {
     const response = await fetch("/api/facebook/pages", { credentials: "same-origin" });
@@ -5671,10 +5672,19 @@ async function loadFacebookPages() {
     const payload = await response.json();
     facebookPublisherState.pages = Array.isArray(payload.pages) ? payload.pages : [];
     facebookPublisherState.connected = true;
+    if (connectButton) {
+      connectButton.textContent = "Kết nối lại";
+      connectButton.setAttribute("aria-label", "Kết nối lại Facebook");
+    }
     renderFacebookPagePicker();
     if (status) status.innerHTML = '<span class="facebook-status-dot is-live"></span>Facebook đã kết nối';
   } catch (error) {
     console.error("[facebook/pages] Failed to load or render pages", error);
+    facebookPublisherState.connected = false;
+    if (connectButton) {
+      connectButton.textContent = "Kết nối";
+      connectButton.setAttribute("aria-label", "Kết nối Facebook");
+    }
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = '<span class="facebook-status-dot is-warning"></span>Chưa kết nối Facebook';
