@@ -262,7 +262,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261213-dashboard-width-v45" />
+    <link rel="stylesheet" href="/app.css?v=20261213-dashboard-width-v48" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -1519,7 +1519,12 @@
                 </div>
                 <div class="facebook-connection-status" id="facebookConnectionStatus"><span class="facebook-status-dot"></span>Chưa kết nối Facebook</div>
               </header>
-              <section class="facebook-publisher-grid" aria-label="Facebook Publisher">
+              <nav class="facebook-publisher-tabs" aria-label="Facebook Publisher tabs">
+                <button type="button" class="facebook-publisher-tab is-active" data-facebook-tab="compose" onclick="switchFacebookPublisherTab('compose')">Soạn bài</button>
+                <button type="button" class="facebook-publisher-tab" data-facebook-tab="schedule" onclick="switchFacebookPublisherTab('schedule')">Lịch đăng</button>
+                <button type="button" class="facebook-publisher-tab" data-facebook-tab="posts" onclick="switchFacebookPublisherTab('posts')">Bài đã đăng</button>
+              </nav>
+              <section id="facebookComposePanel" class="facebook-publisher-grid" aria-label="Facebook Publisher">
                 <div class="facebook-publisher-main">
                   <div class="facebook-publisher-card">
                     <div class="facebook-card-head"><div><span class="facebook-step">01</span><h2>Nội dung bài đăng</h2></div><span class="facebook-card-note">Bài viết mới</span></div>
@@ -1534,13 +1539,17 @@
                   <div class="facebook-publisher-card">
                     <div class="facebook-card-head"><div><span class="facebook-step">02</span><h2>Bình luận kèm link</h2></div><span class="facebook-card-note">Sau khi đăng bài</span></div>
                     <label class="facebook-field-label" for="facebookCommentLink">Link muốn bình luận</label>
-                    <input id="facebookCommentLink" class="facebook-input" type="url" placeholder="https://...">
-                    <p class="facebook-help">Link này sẽ được bình luận vào từng bài đăng thành công.</p>
+                    <textarea id="facebookCommentLink" class="facebook-textarea facebook-comment-links" rows="3" placeholder="https://link-1.com
+https://link-2.com"></textarea>
+                    <p class="facebook-help">Mỗi dòng là một link và sẽ được bình luận thành một comment riêng vào từng bài đăng.</p>
+                    <label class="facebook-field-label" for="facebookScheduledAt">Giờ đăng (để trống nếu đăng ngay)</label>
+                    <input id="facebookScheduledAt" class="facebook-input" type="datetime-local">
+                    <p class="facebook-help">Facebook yêu cầu giờ hẹn trong khoảng 10 phút đến 75 ngày.</p>
                   </div>
                 </div>
                 <aside class="facebook-publisher-side">
                   <div class="facebook-publisher-card facebook-page-card">
-                    <div class="facebook-card-head"><div><span class="facebook-step">03</span><h2>Chọn Fanpage</h2></div><button type="button" class="facebook-text-button" onclick="connectFacebookPages()">Kết nối</button></div>
+                    <div class="facebook-card-head"><div><span class="facebook-step">03</span><h2>Chọn Fanpage</h2></div><button type="button" class="facebook-text-button" id="facebookConnectButton" onclick="connectFacebookPages()">Kết nối</button></div>
                     <p class="facebook-help">Chọn tất cả Page hoặc bỏ chọn những Page chưa muốn đăng.</p>
                     <label class="facebook-page-select-all"><input id="facebookPageSelectAll" type="checkbox" checked onchange="toggleAllFacebookPages(this.checked)"><span>Chọn tất cả Page</span></label>
                     <div id="facebookPagePicker" class="facebook-page-picker"><div class="facebook-page-empty"><strong>Chưa có Page nào</strong><span>Kết nối Facebook để tải danh sách Fanpage.</span></div></div>
@@ -1548,11 +1557,21 @@
                   <div class="facebook-publisher-card facebook-publish-action-card">
                     <div class="facebook-ready-mark">◎</div><h2>Sẵn sàng phát hành?</h2>
                     <p id="facebookPublisherHint">Kết nối Facebook và chọn ít nhất một Page để bắt đầu.</p>
-                    <button type="button" class="facebook-primary-button" onclick="submitFacebookPublisher()">Đăng lên Page đã chọn</button>
+                    <button type="button" class="facebook-primary-button" id="facebookPublishButton" onclick="submitFacebookPublisher()">Đăng lên Page đã chọn</button>
                   </div>
                 </aside>
               </section>
-              <section class="facebook-publisher-card facebook-history-card">
+              <section id="facebookSchedulePanel" class="facebook-publisher-card facebook-schedule-panel" hidden>
+                <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Lịch đăng bài</h2></div><button type="button" class="facebook-text-button" onclick="openFacebookScheduleComposer()">Tạo lịch đăng</button></div>
+                <p class="facebook-help">Tạo lịch đăng bằng cách mở trình soạn bài, chọn Page, chọn ảnh/video và đặt giờ đăng.</p>
+                <div id="facebookScheduleList" class="facebook-history-list"><div class="facebook-history-empty">Chưa có lịch đăng trong phiên này.</div></div>
+              </section>
+              <section id="facebookPostsPanel" class="facebook-publisher-card facebook-history-card" hidden>
+                <div class="facebook-card-head"><div><span class="facebook-step">05</span><h2>Bài đã đăng</h2></div><button type="button" class="facebook-text-button" onclick="loadFacebookPosts()">Tải lại</button></div>
+                <div class="facebook-posts-toolbar"><label class="facebook-field-label" for="facebookPostsPageSelect">Page</label><select id="facebookPostsPageSelect" class="facebook-input" onchange="loadFacebookPosts()"></select></div>
+                <div id="facebookPostsList" class="facebook-history-list"><div class="facebook-history-empty">Chọn tab để tải bài đăng.</div></div>
+                <div id="facebookPostsPagination" class="facebook-posts-pagination" aria-label="Phân trang bài đã đăng"></div>              </section>
+              <section id="facebookCampaignHistoryPanel" class="facebook-publisher-card facebook-history-card">
                 <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Lịch sử chiến dịch</h2></div><span class="facebook-card-note">Theo dõi từng Page</span></div>
                 <div id="facebookPublisherHistory" class="facebook-history-list"><div class="facebook-history-empty">Chưa có chiến dịch nào được chạy.</div></div>
               </section>
@@ -3465,7 +3484,7 @@
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261213-facebook-oauth-v38"></script>
+    <script src="/app.js?v=20261213-facebook-oauth-v45"></script>
   </body>
 </html>
 

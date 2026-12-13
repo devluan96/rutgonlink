@@ -647,6 +647,90 @@ app.get("/api/facebook/pages", requireAuth, async (req, res) => {
     pages: (connection && connection.pages || []).map(({ id, name, category, tasks }) => ({ id, name, category, tasks })),
   });
 });
+function getFacebookPageForUser(user, pageId) {
+  const connection = getFacebookConnection(user);
+  if (!connection) return { connection: null, page: null };
+  const page = connection.pages.find((item) => String(item.id) === String(pageId));
+  return { connection, page: page || null };
+}
+
+function getFacebookPageToken(page) {
+  const token = page ? decryptSensitiveValue(page.access_token) : "";
+  if (!token) throw new Error("Could not read the selected Page token.");
+  return token;
+}
+
+app.get("/api/facebook/posts", requireAuth, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.query.pageId);
+    if (!page) return res.status(404).json({ message: "Không tìm thấy Page đã kết nối." });
+    const limit = Math.min(Math.max(Number(req.query.limit || 10), 1), 100);
+    const queryParams = {
+      fields: "id,message,created_time,permalink_url,is_published,attachments,story",
+      limit: String(limit),
+      access_token: getFacebookPageToken(page),
+    };
+    const after = String(req.query.after || "").trim();
+    const before = String(req.query.before || "").trim();
+    if (after) queryParams.after = after;
+    if (before) queryParams.before = before;
+    const query = new URLSearchParams(queryParams);
+    const payload = await graphRequest("/" + page.id + "/feed?" + query.toString());
+    return res.json({ page: { id: page.id, name: page.name }, posts: Array.isArray(payload.data) ? payload.data : [], paging: payload.paging || null });
+  } catch (error) {
+    console.error("[facebook/posts]", error.message);
+    return res.status(502).json({ message: error.message || "Không tải được danh sách bài Facebook." });
+  }
+});
+
+app.post("/api/facebook/posts/update", requireAuth, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId);
+    const postId = String(req.body?.postId || "").trim();
+    const message = String(req.body?.message || "").trim();
+    if (!page || !postId) return res.status(400).json({ message: "Thiếu Page hoặc bài đăng cần sửa." });
+    if (!message) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
+    await graphRequest("/" + encodeURIComponent(postId), { method: "POST", body: new URLSearchParams({ message, access_token: getFacebookPageToken(page) }) });
+    return res.json({ message: "Đã cập nhật bài đăng.", pageId: page.id, postId });
+  } catch (error) {
+    console.error("[facebook/posts/update]", error.message);
+    return res.status(502).json({ message: error.message || "Không sửa được bài đăng Facebook." });
+  }
+});
+
+app.delete("/api/facebook/posts", requireAuth, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId || req.query.pageId);
+    const postId = String(req.body?.postId || req.query.postId || "").trim();
+    if (!page || !postId) return res.status(400).json({ message: "Thiếu Page hoặc bài đăng cần xóa." });
+    await graphRequest("/" + encodeURIComponent(postId) + "?access_token=" + encodeURIComponent(getFacebookPageToken(page)), { method: "DELETE" });
+    return res.json({ message: "Đã xóa bài đăng.", pageId: page.id, postId });
+  } catch (error) {
+    console.error("[facebook/posts/delete]", error.message);
+    return res.status(502).json({ message: error.message || "Không xóa được bài đăng Facebook." });
+  }
+});
+app.post("/api/facebook/posts/delete-many", requireAuth, async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
+  if (!items.length) return res.status(400).json({ message: "Chưa có bài đăng cần xóa." });
+  const results = [];
+  for (const item of items) {
+    const { page } = getFacebookPageForUser(req.currentUser, item.pageId);
+    const postId = String(item.postId || "").trim();
+    if (!page || !postId) {
+      results.push({ pageId: item.pageId || null, postId, ok: false, error: "Page hoặc post_id không hợp lệ." });
+      continue;
+    }
+    try {
+      await graphRequest("/" + encodeURIComponent(postId) + "?access_token=" + encodeURIComponent(getFacebookPageToken(page)), { method: "DELETE" });
+      results.push({ pageId: page.id, pageName: page.name, postId, ok: true });
+    } catch (error) {
+      results.push({ pageId: page.id, pageName: page.name, postId, ok: false, error: error.message });
+    }
+  }
+  const failed = results.filter((item) => !item.ok);
+  return res.status(failed.length === results.length ? 502 : 200).json({ message: failed.length ? "Đã xóa một phần chiến dịch." : "Đã xóa chiến dịch trên các Page.", results });
+});
 const serveAuthHtml = (templatePath) => (_req, res) => {
   res.set("Cache-Control", "private, max-age=60, must-revalidate");
   res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -2028,16 +2112,43 @@ const upload = multer({
     cb(null, /\.(jpg|jpeg|png|webp|gif)$/i.test(file.originalname)),
 });
 
-app.post("/api/facebook/publish", requireAuth, upload.single("media"), async (req, res) => {
+const facebookMediaUpload = multer({
+  storage: memStorage,
+  limits: { fileSize: 4 * 1024 * 1024 },
+  fileFilter: (_, file, cb) => {
+    const extension = path.extname(file.originalname || "").toLowerCase();
+    const supported = /^image\/(jpeg|png|webp|gif|bmp|tiff)$/i.test(file.mimetype || "") || /^video\/(mp4|quicktime|webm)$/i.test(file.mimetype || "") || /\.(jpg|jpeg|png|webp|gif|bmp|tiff|mp4|mov|webm)$/i.test(extension);
+    cb(supported ? null : new Error("Facebook media format is not supported."), supported);
+  },
+});
+
+function handleFacebookMediaUpload(req, res, next) {
+  facebookMediaUpload.single("media")(req, res, (error) => {
+    if (!error) return next();
+    if (error.code === "LIMIT_FILE_SIZE") return res.status(413).json({ message: "Ảnh/video tối đa 4 MB khi đăng qua Vercel." });
+    return res.status(400).json({ message: error.message || "File media không hợp lệ." });
+  });
+}
+app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async (req, res) => {
   try {
     const connection = getFacebookConnection(req.currentUser);
     if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Hãy kết nối Facebook trước." });
     const content = String(req.body && req.body.content || "").trim();
-    const commentLink = String(req.body && req.body.commentLink || "").trim();
+    const commentLinks = String(req.body && req.body.commentLink || "").split(/\r?\n/).map((link) => link.trim()).filter(Boolean);
+    const scheduledAt = String(req.body && req.body.scheduledAt || "").trim();
     const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
+    let scheduledPublishTime = null;
+    if (scheduledAt) {
+      const scheduledMs = Date.parse(scheduledAt);
+      const minMs = Date.now() + 10 * 60 * 1000;
+      const maxMs = Date.now() + 75 * 24 * 60 * 60 * 1000;
+      if (!Number.isFinite(scheduledMs) || scheduledMs < minMs || scheduledMs > maxMs) return res.status(400).json({ message: "Giờ đăng phải nằm trong khoảng 10 phút đến 75 ngày từ hiện tại." });
+      if (commentLinks.length) return res.status(400).json({ message: "Bài hẹn giờ chưa thể bình luận link ngay. Hãy đăng ngay hoặc thêm bình luận sau khi bài đã xuất hiện." });
+      scheduledPublishTime = String(Math.floor(scheduledMs / 1000));
+    }
     if (!content) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
     if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Hãy chọn ít nhất một Page." });
-    if (commentLink && !/^https?:\/\//i.test(commentLink)) return res.status(400).json({ message: "Link bình luận không hợp lệ." });
+    if (commentLinks.some((link) => !/^https?:\/\//i.test(link))) return res.status(400).json({ message: "Mỗi link bình luận phải bắt đầu bằng http:// hoặc https://." });
     const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
     if (selected.length !== pageIds.length) return res.status(400).json({ message: "Danh sách Page không hợp lệ." });
     const results = [];
@@ -2051,16 +2162,26 @@ app.post("/api/facebook/publish", requireAuth, upload.single("media"), async (re
         form.append("source", mediaBlob, req.file.originalname);
         form.append(req.file.mimetype.startsWith("video/") ? "description" : "message", content);
         form.append("access_token", pageToken);
+        if (scheduledPublishTime) {
+          form.append("published", "false");
+          form.append("scheduled_publish_time", scheduledPublishTime);
+        }
         post = await graphRequest("/" + page.id + "/" + (req.file.mimetype.startsWith("video/") ? "videos" : "photos"), { method: "POST", body: form });
       } else {
-        post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams({ message: content, access_token: pageToken }) });
+        const feedParams = { message: content, access_token: pageToken };
+        if (scheduledPublishTime) {
+          feedParams.published = "false";
+          feedParams.scheduled_publish_time = scheduledPublishTime;
+        }
+        post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
       }
-      if (commentLink && post && post.id) {
-        await graphRequest("/" + post.id + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
-      }
-      results.push({ pageId: page.id, pageName: page.name, postId: post && post.id || null });
+      if (commentLinks.length && post && post.id) {
+        for (const commentLink of commentLinks) {
+          await graphRequest("/" + post.id + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
+        }
+      }      results.push({ pageId: page.id, pageName: page.name, postId: post && post.id || null });
     }
-    return res.json({ message: "Đã đăng lên " + results.length + " Page và bình luận link.", results });
+    return res.json({ message: scheduledPublishTime ? "Da len lich tren " + results.length + " Page." : "Da dang len " + results.length + " Page.", scheduledAt: scheduledAt || null, results });
   } catch (error) {
     console.error("[facebook/publish]", error.message);
     return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Không thể đăng lên Facebook." });
@@ -8754,7 +8875,7 @@ ${ogImageTag}
     ];
     for (var index = 0; index < launchCandidates.length; index += 1) {
       var directAppLaunchUrl = String(launchCandidates[index] || '').trim();
-      if (directAppLaunchUrl && !/^https?:\\/\\//i.test(directAppLaunchUrl)) {
+      if (directAppLaunchUrl && !/^https?:\/\//i.test(directAppLaunchUrl)) {
         return directAppLaunchUrl;
       }
     }
@@ -8812,7 +8933,7 @@ ${ogImageTag}
     if (!targetUrl || !packageName) return '';
     try {
       var parsed = new URL(targetUrl);
-      var noScheme = targetUrl.replace(/^https?:\\/\\//i, '');
+      var noScheme = targetUrl.replace(/^https?:\/\//i, '');
       var fallback = fallbackUrl || targetUrl;
       return 'intent://' + noScheme +
         '#Intent;scheme=' + parsed.protocol.replace(':', '') +
@@ -13415,7 +13536,7 @@ ${ogImageTag}
 
     if (platform === 'tiktok') {
       var intentUrl = 'intent://' +
-        webUrl.replace(/^https?:\\/\\//, '') +
+        webUrl.replace(/^https?:\/\//, '') +
         '#Intent;scheme=https;package=' + (androidPkg || 'com.ss.android.ugc.trill') +
         ';S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
       updateStatusText('Dang thu mo TikTok tren Android...');
@@ -13433,7 +13554,7 @@ ${ogImageTag}
     }
 
     var intentEscape = 'intent://' +
-      canonical.replace(/^https?:\\/\\//, '') +
+      canonical.replace(/^https?:\/\//, '') +
       '#Intent;scheme=https;package=com.android.chrome' +
       ';S.browser_fallback_url=' + encodeURIComponent(canonical) + ';end';
     emitBridgeDebug('attempt_open_app', { target: intentEscape, branch: 'android_inapp_escape' });
@@ -14461,7 +14582,7 @@ body{overflow-x:hidden}
     if (!targetUrl || !packageName) return '';
     try {
       var parsed = new URL(targetUrl);
-      var noScheme = targetUrl.replace(/^https?:\\/\\//i, '');
+      var noScheme = targetUrl.replace(/^https?:\/\//i, '');
       var fallback = fallbackUrl || targetUrl;
       return 'intent://' + noScheme +
         '#Intent;scheme=' + parsed.protocol.replace(':', '') +

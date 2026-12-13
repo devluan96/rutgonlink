@@ -5613,6 +5613,7 @@ const facebookPublisherState = {
   connected: false,
   initialized: false,
   history: [],
+  postsPaging: null,
 };
 
 function escapeHtml(value) {
@@ -5624,6 +5625,157 @@ function escapeHtml(value) {
     .replace(/'/g, "&#039;");
 }
 
+function switchFacebookPublisherTab(tab) {
+  const activeTab = tab === "posts" ? "posts" : tab === "schedule" ? "schedule" : "compose";
+  document.querySelectorAll("[data-facebook-tab]").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.facebookTab === activeTab);
+  });
+  const composePanel = document.getElementById("facebookComposePanel");
+  const schedulePanel = document.getElementById("facebookSchedulePanel");
+  const postsPanel = document.getElementById("facebookPostsPanel");
+  const historyPanel = document.getElementById("facebookCampaignHistoryPanel");
+  if (composePanel) composePanel.hidden = activeTab !== "compose";
+  if (schedulePanel) schedulePanel.hidden = activeTab !== "schedule";
+  if (postsPanel) postsPanel.hidden = activeTab !== "posts";
+  if (historyPanel) historyPanel.hidden = activeTab !== "compose";
+  if (activeTab === "posts") void loadFacebookPosts();
+  if (activeTab === "schedule") renderFacebookScheduleList();
+}
+
+function openFacebookScheduleComposer() {
+  switchFacebookPublisherTab("compose");
+  const input = document.getElementById("facebookScheduledAt");
+  input?.focus();
+  input?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function renderFacebookPostsPageOptions() {
+  const select = document.getElementById("facebookPostsPageSelect");
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = facebookPublisherState.pages
+    .map((page) => `<option value="${escapeHtml(page.id)}">${escapeHtml(page.name)}</option>`)
+    .join("");
+  if (current && facebookPublisherState.pages.some((page) => String(page.id) === current)) select.value = current;
+}
+
+function facebookPostThumbnail(post) {
+  const attachments = Array.isArray(post.attachments?.data) ? post.attachments.data : Array.isArray(post.attachments) ? post.attachments : [];
+  const attachment = attachments[0] || {};
+  return attachment.media?.image?.src || attachment.media?.source || attachment.picture || attachment.thumbnail_url || "";
+}
+
+function facebookPagingCursor(url, key) {
+  if (!url) return "";
+  try { return new URL(url, window.location.origin).searchParams.get(key) || ""; } catch (_) { return ""; }
+}
+
+function renderFacebookPostsPagination() {
+  const mount = document.getElementById("facebookPostsPagination");
+  if (!mount) return;
+  const previous = facebookPagingCursor(facebookPublisherState.postsPaging?.previous, "before");
+  const next = facebookPagingCursor(facebookPublisherState.postsPaging?.next, "after");
+  if (!previous && !next) { mount.innerHTML = ""; return; }
+  mount.innerHTML = `
+    <button type="button" data-facebook-posts-cursor="${escapeHtml(previous)}" data-facebook-posts-direction="before" ${previous ? "" : "disabled"}>Trang trước</button>
+    <span>Danh sách bài đăng</span>
+    <button type="button" data-facebook-posts-cursor="${escapeHtml(next)}" data-facebook-posts-direction="after" ${next ? "" : "disabled"}>Trang sau</button>`;
+  mount.onclick = (event) => {
+    const button = event.target.closest("[data-facebook-posts-cursor]");
+    if (!button || button.disabled || !button.dataset.facebookPostsCursor) return;
+    void loadFacebookPosts({ [button.dataset.facebookPostsDirection]: button.dataset.facebookPostsCursor });
+  };
+}
+
+function renderFacebookPosts(posts, page) {
+  const list = document.getElementById("facebookPostsList");
+  if (!list) return;
+  if (!posts.length) {
+    list.innerHTML = '<div class="facebook-history-empty">Page này chưa có bài đăng đọc được.</div>';
+    renderFacebookPostsPagination();
+    return;
+  }
+  list.innerHTML = posts.map((post) => {
+    const thumbnail = facebookPostThumbnail(post);
+    return `
+    <article class="facebook-post-row" data-facebook-post-id="${escapeHtml(post.id)}">
+      ${thumbnail ? `<img class="facebook-post-thumb" src="${escapeHtml(thumbnail)}" alt="" loading="lazy">` : '<div class="facebook-post-thumb facebook-post-thumb-empty" aria-hidden="true">Bài</div>'}
+      <div class="facebook-post-row-copy">
+        <strong>${escapeHtml(post.message || post.story || "Bài đăng không có nội dung chữ")}</strong>
+        <small>${escapeHtml(post.created_time || "")} · ${escapeHtml(page.name || "Facebook Page")}</small>
+      </div>
+      <div class="facebook-post-row-actions">
+        ${post.permalink_url ? `<a href="${escapeHtml(post.permalink_url)}" target="_blank" rel="noopener noreferrer">Mở</a>` : ""}
+        <button type="button" data-facebook-post-action="edit">Sửa</button>
+        <button type="button" data-facebook-post-action="delete">Xóa</button>
+      </div>
+    </article>`;
+  }).join("");
+  list.onclick = (event) => {
+    const button = event.target.closest("[data-facebook-post-action]");
+    const row = event.target.closest("[data-facebook-post-id]");
+    if (!button || !row) return;
+    const post = posts.find((item) => String(item.id) === row.dataset.facebookPostId);
+    if (!post) return;
+    if (button.dataset.facebookPostAction === "edit") void editFacebookPost(page.id, post.id, post.message || "");
+    else void deleteFacebookPost(page.id, post.id);
+  };
+  renderFacebookPostsPagination();
+}
+
+async function loadFacebookPosts(cursor = {}) {
+  const list = document.getElementById("facebookPostsList");
+  if (!list) return;
+  if (!facebookPublisherState.pages.length) await loadFacebookPages();
+  renderFacebookPostsPageOptions();
+  const pageId = document.getElementById("facebookPostsPageSelect")?.value || facebookPublisherState.pages[0]?.id;
+  if (!pageId) {
+    list.innerHTML = '<div class="facebook-history-empty">Chưa có Page đã kết nối.</div>';
+    return;
+  }
+  list.innerHTML = '<div class="facebook-history-empty">Đang tải bài đăng...</div>';
+  try {
+    const query = new URLSearchParams({ pageId: String(pageId), limit: "10" });
+    if (cursor.after) query.set("after", cursor.after);
+    if (cursor.before) query.set("before", cursor.before);
+    const response = await fetch(`/api/facebook/posts?${query.toString()}`, { credentials: "same-origin" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không tải được danh sách bài đăng.");
+    facebookPublisherState.postsPaging = payload.paging || null;
+    renderFacebookPosts(payload.posts || [], payload.page || { id: pageId, name: "Facebook Page" });
+  } catch (error) {
+    list.innerHTML = `<div class="facebook-history-empty">${escapeHtml(error.message)}</div>`;
+    const mount = document.getElementById("facebookPostsPagination");
+    if (mount) mount.innerHTML = "";
+  }
+}
+async function editFacebookPost(pageId, postId, currentMessage) {
+  const message = window.prompt("Nội dung mới của bài đăng:", currentMessage);
+  if (message === null || !message.trim()) return;
+  const response = await fetch("/api/facebook/posts/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ pageId, postId, message: message.trim() }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return showToast?.(payload.message || "Không sửa được bài đăng.", "error");
+  showToast?.("Đã sửa bài đăng.", "success");
+  void loadFacebookPosts();
+}
+
+async function deleteFacebookPost(pageId, postId) {
+  if (!window.confirm("Bạn chắc chắn muốn xóa bài đăng này trên Page?")) return;
+  const response = await fetch("/api/facebook/posts", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ pageId, postId }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return showToast?.(payload.message || "Không xóa được bài đăng.", "error");
+  showToast?.("Đã xóa bài đăng.", "success");
+  void loadFacebookPosts();
+}
 function renderFacebookPagePicker() {
   const picker = document.getElementById("facebookPagePicker");
   const hint = document.getElementById("facebookPublisherHint");
@@ -5664,6 +5816,7 @@ function toggleAllFacebookPages(checked) {
 
 async function loadFacebookPages() {
   const status = document.getElementById("facebookConnectionStatus");
+  const connectButton = document.getElementById("facebookConnectButton");
   if (status) status.classList.add("is-loading");
   try {
     const response = await fetch("/api/facebook/pages", { credentials: "same-origin" });
@@ -5671,10 +5824,20 @@ async function loadFacebookPages() {
     const payload = await response.json();
     facebookPublisherState.pages = Array.isArray(payload.pages) ? payload.pages : [];
     facebookPublisherState.connected = true;
+    if (connectButton) {
+      connectButton.textContent = "Kết nối lại";
+      connectButton.setAttribute("aria-label", "Kết nối lại Facebook");
+    }
     renderFacebookPagePicker();
+    renderFacebookPostsPageOptions();
     if (status) status.innerHTML = '<span class="facebook-status-dot is-live"></span>Facebook đã kết nối';
   } catch (error) {
     console.error("[facebook/pages] Failed to load or render pages", error);
+    facebookPublisherState.connected = false;
+    if (connectButton) {
+      connectButton.textContent = "Kết nối";
+      connectButton.setAttribute("aria-label", "Kết nối Facebook");
+    }
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = '<span class="facebook-status-dot is-warning"></span>Chưa kết nối Facebook';
@@ -5685,43 +5848,94 @@ async function loadFacebookPages() {
 
 function previewFacebookMedia(file) {
   const preview = document.getElementById("facebookMediaPreview");
+  const input = document.getElementById("facebookMediaInput");
   if (!preview || !file) return;
+  if (file.size > 4 * 1024 * 1024) {
+    if (input) input.value = "";
+    preview.innerHTML = "<span>Ảnh/video vượt quá giới hạn 4 MB</span>";
+    showToast?.("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
+    return;
+  }
+  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+    if (input) input.value = "";
+    preview.innerHTML = "<span>Định dạng media không được hỗ trợ</span>";
+    showToast?.("Chỉ hỗ trợ ảnh hoặc video.", "error");
+    return;
+  }
   const mediaUrl = URL.createObjectURL(file);
   preview.innerHTML = file.type.startsWith("video/")
-    ? `<video src="${mediaUrl}" controls muted></video><span>${escapeHtml(file.name)}</span>`
+    ? `<video src="${mediaUrl}" controls muted playsinline></video><span>${escapeHtml(file.name)}</span>`
     : `<img src="${mediaUrl}" alt="Xem trước media"><span>${escapeHtml(file.name)}</span>`;
+}
+
+function renderFacebookScheduleList() {
+  const list = document.getElementById("facebookScheduleList");
+  if (!list) return;
+  const scheduled = facebookPublisherState.history.filter((entry) => entry.scheduledAt);
+  if (!scheduled.length) {
+    list.innerHTML = '<div class="facebook-history-empty">Chưa có lịch đăng trong phiên này.</div>';
+    return;
+  }
+  list.innerHTML = scheduled.map((entry) => `
+    <div class="facebook-history-row">
+      <span class="facebook-history-status is-${entry.status}"></span>
+      <span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.detail)}</small></span>
+      <time>${escapeHtml(new Date(entry.scheduledAt).toLocaleString("vi-VN"))}</time>
+    </div>`).join("");
 }
 
 function appendFacebookHistory(item) {
   facebookPublisherState.history.unshift(item);
   const history = document.getElementById("facebookPublisherHistory");
-  if (!history) return;
-  history.innerHTML = facebookPublisherState.history.map((entry) => `
-    <div class="facebook-history-row">
-      <span class="facebook-history-status is-${entry.status}"></span>
-      <span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.detail)}</small></span>
-      <time>${escapeHtml(entry.time)}</time>
-    </div>`).join("");
+  if (history) {
+    history.innerHTML = facebookPublisherState.history.map((entry, index) => `
+      <div class="facebook-history-row">
+        <span class="facebook-history-status is-${entry.status}"></span>
+        <span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.detail)}</small></span>
+        <time>${escapeHtml(entry.time)}</time>
+        ${entry.results?.length ? `<button type="button" data-facebook-delete-campaign="${index}">Xóa trên các Page</button>` : ""}
+      </div>`).join("");
+    history.onclick = (event) => {
+      const button = event.target.closest("[data-facebook-delete-campaign]");
+      if (!button) return;
+      void deleteFacebookCampaign(Number(button.dataset.facebookDeleteCampaign));
+    };
+  }
+  renderFacebookScheduleList();
+}
+async function deleteFacebookCampaign(index) {
+  const entry = facebookPublisherState.history[index];
+  const items = entry?.results?.filter((item) => item.pageId && item.postId).map((item) => ({ pageId: item.pageId, postId: item.postId })) || [];
+  if (!items.length || !window.confirm("Xóa chiến dịch này trên tất cả Page đã đăng?")) return;
+  const response = await fetch("/api/facebook/posts/delete-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return showToast?.(payload.message || "Không xóa được chiến dịch.", "error");
+  showToast?.(payload.message || "Đã xóa chiến dịch.", "success");
 }
 
 async function submitFacebookPublisher() {
   const content = document.getElementById("facebookPostContent")?.value.trim() || "";
-  const commentLink = document.getElementById("facebookCommentLink")?.value.trim() || "";
+  const commentLinks = (document.getElementById("facebookCommentLink")?.value || "").split(/\r?\n/).map((link) => link.trim()).filter(Boolean);
+  const scheduledAt = document.getElementById("facebookScheduledAt")?.value || "";
   const selectedPages = [...document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]:checked")].map((input) => input.value);
   if (!content) return showToast?.("Hãy nhập nội dung bài đăng.", "error");
   if (!selectedPages.length) return showToast?.("Hãy chọn ít nhất một Fanpage.", "error");
-  if (commentLink && !/^https?:\/\//i.test(commentLink)) return showToast?.("Link bình luận phải bắt đầu bằng http:// hoặc https://.", "error");
+  if (commentLinks.some((link) => !/^https?:\/\//i.test(link))) return showToast?.("Mỗi link bình luận phải bắt đầu bằng http:// hoặc https://.", "error");
   const form = new FormData();
   form.append("content", content);
-  form.append("commentLink", commentLink);
+  form.append("commentLink", commentLinks.join("\n"));
+  if (scheduledAt) form.append("scheduledAt", new Date(scheduledAt).toISOString());
   form.append("pageIds", JSON.stringify(selectedPages));
   const file = document.getElementById("facebookMediaInput")?.files?.[0];
-  if (file) form.append("media", file);
+  if (file) {
+    if (file.size > 4 * 1024 * 1024) return showToast?.("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
+    form.append("media", file);
+  }
   try {
     const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
-    if (!response.ok) throw new Error("Facebook Publisher chưa được kết nối với backend.");
-    const payload = await response.json();
-    appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN") });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không thể gửi chiến dịch Facebook.");
+    appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN"), results: payload.results || [], scheduledAt: payload.scheduledAt || null });
     showToast?.("Đã gửi chiến dịch Facebook.", "success");
   } catch (error) {
     appendFacebookHistory({ status: "failed", label: "Chiến dịch chưa được gửi", detail: error.message, time: new Date().toLocaleTimeString("vi-VN") });
@@ -5750,7 +5964,6 @@ function initFacebookPublisher() {
   });
   document.getElementById("facebookMediaInput")?.addEventListener("change", (event) => previewFacebookMedia(event.target.files?.[0]));
 }
-
 function navigate(page, el) {
   const requestedPage = page;
   if (page === "admin") {
