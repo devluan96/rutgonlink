@@ -1105,13 +1105,13 @@
               </svg>
               <span class="slabel">Tạo</span>
             </button>
-            <button class="sitem" id="facebookPublisherNavItem" type="button" aria-label="Facebook" onclick="navigate('facebook', this)">
+            <button class="sitem" id="facebookPublisherNavItem" type="button" hidden aria-label="Facebook" onclick="navigate('facebook', this)">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M15 3h4v4h-4v3h4v4h-4v7h-4v-7H8v-4h3V7a4 4 0 0 1 4-4Z"></path>
               </svg>
               <span class="slabel">Facebook Publisher</span>
             </button>
-            <button class="sitem" id="qrNavItem" type="button" aria-label="Mã QR" data-mobile-tab="qr" onclick="navigate('qr', this)">
+            <button class="sitem" id="qrNavItem" type="button" hidden aria-label="Mã QR" data-mobile-tab="qr" onclick="navigate('qr', this)">
               <svg
                 width="15"
                 height="15"
@@ -1958,7 +1958,7 @@ https://link-2.com"></textarea>
               <article class="tbl-card admin-data-workspace">
                 <div class="tbl-head"><div><span class="admin-section-eyebrow">Quản lý tài khoản</span><h3>Danh sách người dùng</h3></div><div class="tbl-head-actions"><select class="tbl-select" id="adUserPlanFilter" onchange="setAdminUserPlanFilter(this.value)" aria-label="Lọc theo gói"><option value="all">Tất cả gói</option><option value="free">Free</option><option value="pro">Pro</option><option value="business">Business</option><option value="admin">Admin</option></select><input type="search" class="tbl-search" id="adUserSearch" placeholder="Tìm email hoặc tên..." oninput="filterAdminUsers(this.value)" aria-label="Tìm người dùng" /></div></div>
                 <div class="admin-bulkbar" id="adminUserBulkbar"><div class="admin-bulk-summary" id="adminUserBulkSummary">Chưa chọn người dùng nào.</div><div class="admin-bulk-actions"><button class="user-btn secondary" type="button" onclick="toggleAllAdminUsersOnPage(true)">Chọn trang này</button><button class="user-btn secondary" type="button" onclick="selectAllAdminUsersFiltered()">Chọn theo bộ lọc</button><button class="user-btn secondary" type="button" onclick="clearAdminUserSelection()">Bỏ chọn</button><button class="user-btn danger" type="button" onclick="deleteSelectedAdminUsers()">Xóa đã chọn</button></div></div>
-                <div class="admin-table-scroll"><table class="mobile-card-table"><thead><tr><th class="td-check"><label class="tbl-check"><input type="checkbox" id="adminUserSelectPage" onchange="toggleAllAdminUsersOnPage(this.checked)" /><span></span></label></th><th>ID</th><th>Email</th><th>Tên</th><th>Gói hiện tại</th><th>Role</th><th>Lab</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody id="adUserBody"><tr><td colspan="9" class="tbl-empty">Đang tải người dùng...</td></tr></tbody></table></div>
+                <div class="admin-table-scroll"><table class="mobile-card-table"><thead><tr><th class="td-check"><label class="tbl-check"><input type="checkbox" id="adminUserSelectPage" onchange="toggleAllAdminUsersOnPage(this.checked)" /><span></span></label></th><th>ID</th><th>Email</th><th>Tên</th><th>Gói hiện tại</th><th>Role</th><th>Lab</th><th>Facebook</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody id="adUserBody"><tr><td colspan="10" class="tbl-empty">Đang tải người dùng...</td></tr></tbody></table></div>
                 <div class="tbl-pagination" id="adUserPagination"></div>
               </article>
             </section>
@@ -3484,7 +3484,7 @@ https://link-2.com"></textarea>
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261213-facebook-oauth-v49"></script>
+    <script src="/app.js?v=20261213-facebook-oauth-v50"></script>
   </body>
 </html>
 

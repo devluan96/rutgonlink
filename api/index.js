@@ -614,7 +614,7 @@ function getFacebookAttachedMediaParameters(photoId, content, pageToken, schedul
   };
 }
 
-app.get("/api/facebook/oauth/start", requireAuth, (req, res) => {
+app.get("/api/facebook/oauth/start", requireFacebookPublisher, (req, res) => {
   if (!FACEBOOK_APP_ID || !FACEBOOK_APP_SECRET || !FACEBOOK_REDIRECT_URI) {
     return res.status(503).json({ code: "FACEBOOK_OAUTH_NOT_CONFIGURED", message: "Thiếu cấu hình Facebook OAuth trên server." });
   }
@@ -634,6 +634,7 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
     if (state.purpose !== "facebook-oauth") throw new Error("OAuth state không hợp lệ.");
     const user = await resolveUser(req);
     if (!user || Number(user.id) !== Number(state.userId)) throw new Error("Phiên đăng nhập BocLink đã hết hạn.");
+    if (!canUseFacebookPublisher(user)) throw new Error("Facebook Publisher access has not been granted by an admin.");
     const code = String(req.query.code || "").trim();
     if (!code) throw new Error("Facebook không trả về authorization code.");
     const tokenParams = new URLSearchParams({ client_id: FACEBOOK_APP_ID, client_secret: FACEBOOK_APP_SECRET, redirect_uri: FACEBOOK_REDIRECT_URI, code });
@@ -661,7 +662,7 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
   }
 });
 
-app.get("/api/facebook/pages", requireAuth, async (req, res) => {
+app.get("/api/facebook/pages", requireFacebookPublisher, async (req, res) => {
   res.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
   const connection = getFacebookConnection(req.currentUser);
   return res.json({
@@ -682,7 +683,7 @@ function getFacebookPageToken(page) {
   return token;
 }
 
-app.get("/api/facebook/posts", requireAuth, async (req, res) => {
+app.get("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.query.pageId);
     if (!page) return res.status(404).json({ message: "Không tìm thấy Page đã kết nối." });
@@ -705,7 +706,7 @@ app.get("/api/facebook/posts", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/facebook/posts/update", requireAuth, async (req, res) => {
+app.post("/api/facebook/posts/update", requireFacebookPublisher, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId);
     const postId = String(req.body?.postId || "").trim();
@@ -720,7 +721,7 @@ app.post("/api/facebook/posts/update", requireAuth, async (req, res) => {
   }
 });
 
-app.delete("/api/facebook/posts", requireAuth, async (req, res) => {
+app.delete("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId || req.query.pageId);
     const postId = String(req.body?.postId || req.query.postId || "").trim();
@@ -732,7 +733,7 @@ app.delete("/api/facebook/posts", requireAuth, async (req, res) => {
     return res.status(502).json({ message: error.message || "Không xóa được bài đăng Facebook." });
   }
 });
-app.post("/api/facebook/posts/delete-many", requireAuth, async (req, res) => {
+app.post("/api/facebook/posts/delete-many", requireFacebookPublisher, async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
   if (!items.length) return res.status(400).json({ message: "Chưa có bài đăng cần xóa." });
   const results = [];
@@ -2151,7 +2152,7 @@ function handleFacebookMediaUpload(req, res, next) {
     return res.status(400).json({ message: error.message || "File media không hợp lệ." });
   });
 }
-app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async (req, res) => {
+app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
   try {
     const connection = getFacebookConnection(req.currentUser);
     if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Hãy kết nối Facebook trước." });
@@ -2954,6 +2955,22 @@ async function isAdminRequest(req) {
 
 function isAdminUserRecord(user) {
   return Boolean(user && (user.role === "admin" || isAdminEmail(user.email)));
+}
+
+function canUseFacebookPublisher(user) {
+  return isAdminUserRecord(user) || user?.can_use_facebook_publisher === true;
+}
+
+function requireFacebookPublisher(req, res, next) {
+  return requireAuth(req, res, () => {
+    if (!canUseFacebookPublisher(req.currentUser)) {
+      return res.status(403).json({
+        code: "FACEBOOK_PUBLISHER_ACCESS_REQUIRED",
+        message: "Facebook Publisher access has not been granted by an admin.",
+      });
+    }
+    return next();
+  });
 }
 
 function canUseArticleFunnelLab(user) {
@@ -5535,6 +5552,7 @@ function buildAuthUserPayload(user, isAdmin = false) {
     affiliate_shopee_sources: settingsBundle.affiliate_shopee_sources,
     lab_shared_settings: normalizeUserLabSharedSettings(settingsBundle),
     can_use_lab: isAdmin ? true : !!user.can_use_lab,
+    can_use_facebook_publisher: isAdmin ? true : !!user.can_use_facebook_publisher,
     plan: isAdmin ? "admin" : user.plan,
     plan_started_at: isAdmin ? null : user.plan_started_at || null,
     plan_expires_at: isAdmin ? null : user.plan_expires_at || null,
@@ -11278,7 +11296,7 @@ app.patch("/api/admin/users/:id", requireAdmin, async (req, res) => {
   if (!(await checkAdmin(req, res))) return;
   try {
     const database = await getDb();
-    const { plan, role, can_use_lab: canUseLab } = req.body || {};
+    const { plan, role, can_use_lab: canUseLab, can_use_facebook_publisher: canUseFacebookPublisherAccess } = req.body || {};
     const uid = Number(req.params.id);
     if (!Number.isInteger(uid) || uid < 1) {
       return res.status(400).json({ error: "User không hợp lệ" });
@@ -11308,6 +11326,10 @@ app.patch("/api/admin/users/:id", requireAdmin, async (req, res) => {
     const hasCanUseLabUpdate = Object.prototype.hasOwnProperty.call(
       req.body || {},
       "can_use_lab",
+    );
+    const hasFacebookPublisherAccessUpdate = Object.prototype.hasOwnProperty.call(
+      req.body || {},
+      "can_use_facebook_publisher",
     );
 
     if (nextPlan && !allowedPlans.has(nextPlan)) {
@@ -11342,6 +11364,9 @@ app.patch("/api/admin/users/:id", requireAdmin, async (req, res) => {
     if (hasCanUseLabUpdate) {
       await database.updateUserLabAccess(uid, !!canUseLab);
     }
+    if (hasFacebookPublisherAccessUpdate) {
+      await database.updateUserFacebookPublisherAccess(uid, !!canUseFacebookPublisherAccess);
+    }
     const updated = await database.getUserById(uid);
     res.json({
       user: {
@@ -11351,6 +11376,7 @@ app.patch("/api/admin/users/:id", requireAdmin, async (req, res) => {
         plan: updated.plan,
         role: updated.role,
         can_use_lab: !!updated.can_use_lab,
+        can_use_facebook_publisher: !!updated.can_use_facebook_publisher,
       },
     });
   } catch (e) {

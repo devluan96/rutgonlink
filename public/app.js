@@ -1279,6 +1279,10 @@ function isAdminUser() {
   return user?.plan === "admin" || user?.role === "admin";
 }
 
+function canUseFacebookPublisher() {
+  return isAdminUser() || user?.can_use_facebook_publisher === true;
+}
+
 function isSupportAgentUser() {
   return (
     isAdminUser() ||
@@ -2976,17 +2980,14 @@ function syncWorkspaceNavigation() {
   const bioNav = document.getElementById("bioNavItem");
   if (bioNav) bioNav.hidden = true;
 
-  const membership = teamWorkspaceData?.membership;
-  const plan = String(user?.plan || "free").toLowerCase();
-  const role = String(user?.role || "user").toLowerCase();
-  const canUseTeam =
-    plan === "business" ||
-    plan === "admin" ||
-    role === "admin" ||
-    membership?.status === "active" ||
-    teamWorkspaceData?.invitation_pending === true;
+  const facebookNav = document.getElementById("facebookPublisherNavItem");
+  if (facebookNav) facebookNav.hidden = !canUseFacebookPublisher();
+
+  const qrNav = document.getElementById("qrNavItem");
+  if (qrNav) qrNav.hidden = true;
+
   const teamNav = document.getElementById("teamNavItem");
-  if (teamNav) teamNav.hidden = !canUseTeam;
+  if (teamNav) teamNav.hidden = true;
 }
 
 function setTeamSection(section, trigger) {
@@ -5998,6 +5999,10 @@ function initFacebookPublisher() {
 }
 function navigate(page, el) {
   const requestedPage = page;
+  if (page === "facebook" && !canUseFacebookPublisher()) {
+    toast("Facebook Publisher access has not been granted by an admin.", "warn");
+    page = "dashboard";
+  }
   if (page === "admin") {
     const allowed = guardAdminRoute();
     if (!allowed) return;
@@ -12896,6 +12901,7 @@ function renderAdminUsers() {
           .trim()
           .toLowerCase() === "admin";
       const canUseLab = isAdminRole || !!u.can_use_lab;
+      const canUseFacebook = isAdminRole || !!u.can_use_facebook_publisher;
       return `<tr class="admin-user-row ${isSelected ? "admin-row-selected" : ""}" onclick="openAdminUserDetailModal(${userId})">
     <td class="td-check" onclick="event.stopPropagation()">
       <label class="tbl-check">
@@ -12924,6 +12930,18 @@ function renderAdminUsers() {
           ${canUseLab ? "checked" : ""}
           ${isAdminRole ? "disabled" : ""}
           onchange="adminSetLabAccess(${userId}, this)"
+        />
+        <span></span>
+      </label>
+    </td>
+    <td onclick="event.stopPropagation()">
+      <label class="tbl-check" title="${canUseFacebook ? "C\u1ea5p quy\u1ec1n Facebook Publisher" : "Ch\u01b0a c\u1ea5p Facebook Publisher"}">
+        <input
+          type="checkbox"
+          data-current-value="${u.can_use_facebook_publisher ? "true" : "false"}"
+          ${canUseFacebook ? "checked" : ""}
+          ${isAdminRole ? "disabled" : ""}
+          onchange="adminSetFacebookPublisherAccess(${userId}, this)"
         />
         <span></span>
       </label>
@@ -13591,6 +13609,47 @@ function getManagedUserRoleLabel(role) {
   if (normalizedRole === "admin") return "Admin";
   if (normalizedRole === "support") return "Hỗ trợ";
   return "User";
+}
+
+async function adminSetFacebookPublisherAccess(userId, checkboxEl) {
+  const targetUser = adminUsers.find((u) => Number(u.id) === Number(userId));
+  const isAdminRole = String(targetUser?.role || "").trim().toLowerCase() === "admin";
+  if (isAdminRole) {
+    if (checkboxEl) checkboxEl.checked = true;
+    return;
+  }
+  const nextValue = !!checkboxEl?.checked;
+  const currentValue = String(checkboxEl?.dataset?.currentValue || "false") === "true";
+  if (nextValue === currentValue) return;
+  const confirmed = await showConfirmDialog({
+    title: "C\u1ea5p quy\u1ec1n Facebook Publisher",
+    message: (nextValue ? "C\u1ea5p" : "Thu h\u1ed3i") + " quy\u1ec1n Facebook Publisher cho " + (targetUser?.email || "t\u00e0i kho\u1ea3n n\u00e0y") + "?",
+    note: nextValue ? "User s\u1ebd th\u1ea5y tab Facebook Publisher v\u00e0 \u0111\u01b0\u1ee3c ph\u00e9p k\u1ebft n\u1ed1i Page c\u1ee7a h\u1ecd." : "User s\u1ebd b\u1ecb \u1ea9n tab v\u00e0 kh\u00f4ng g\u1ecdi \u0111\u01b0\u1ee3c API Facebook Publisher n\u1eefa.",
+    confirmLabel: nextValue ? "C\u1ea5p quy\u1ec1n" : "Thu h\u1ed3i quy\u1ec1n",
+  });
+  if (!confirmed) {
+    if (checkboxEl) checkboxEl.checked = currentValue;
+    return;
+  }
+  try {
+    const response = await fetch("/api/admin/users/" + userId, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ can_use_facebook_publisher: nextValue }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Kh\u00f4ng th\u1ec3 c\u1eadp nh\u1eadt quy\u1ec1n Facebook Publisher");
+    const updatedUser = data.user || {};
+    adminUsers = adminUsers.map((userItem) => Number(userItem.id) === Number(userId)
+      ? { ...userItem, can_use_facebook_publisher: !!updatedUser.can_use_facebook_publisher }
+      : userItem);
+    writePersistentStatsCache("admin-users", { users: adminUsers });
+    renderAdminUsers();
+    toast(nextValue ? "\u0110\u00e3 c\u1ea5p quy\u1ec1n Facebook Publisher" : "\u0110\u00e3 thu h\u1ed3i quy\u1ec1n Facebook Publisher", "ok");
+  } catch (error) {
+    if (checkboxEl) checkboxEl.checked = currentValue;
+    toast(error.message || "Kh\u00f4ng th\u1ec3 c\u1eadp nh\u1eadt quy\u1ec1n Facebook Publisher", "err");
+  }
 }
 
 async function adminSetLabAccess(userId, checkboxEl) {
