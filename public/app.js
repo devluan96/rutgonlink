@@ -953,6 +953,7 @@ const KNOWN_APP_PAGES = new Set([
   "account",
   "payment",
   "admin",
+  "facebook",
 ]);
 
 function normalizeAppPage(page) {
@@ -5607,6 +5608,128 @@ function renderDashboardCalendar() {
   mount.innerHTML = cells.join("");
 }
 
+const facebookPublisherState = {
+  pages: [],
+  connected: false,
+  initialized: false,
+  history: [],
+};
+
+function renderFacebookPagePicker() {
+  const picker = document.getElementById("facebookPagePicker");
+  const hint = document.getElementById("facebookPublisherHint");
+  if (!picker) return;
+  if (!facebookPublisherState.pages.length) {
+    picker.innerHTML = '<div class="facebook-page-empty"><strong>Chưa có Page nào</strong><span>Kết nối Facebook để tải danh sách Fanpage.</span></div>';
+    if (hint) hint.textContent = "Kết nối Facebook và chọn ít nhất một Page để bắt đầu.";
+    return;
+  }
+  picker.innerHTML = facebookPublisherState.pages.map((page) => `
+    <label class="facebook-page-row">
+      <input type="checkbox" value="${escapeHtml(page.id)}" checked onchange="syncFacebookPublisherSelection()">
+      <span class="facebook-page-avatar">${escapeHtml(String(page.name || "P").slice(0, 1).toUpperCase())}</span>
+      <span class="facebook-page-row-copy"><strong>${escapeHtml(page.name || "Facebook Page")}</strong><small>${escapeHtml(page.category || "Page")}</small></span>
+    </label>`).join("");
+  syncFacebookPublisherSelection();
+}
+
+function syncFacebookPublisherSelection() {
+  const picker = document.getElementById("facebookPagePicker");
+  const hint = document.getElementById("facebookPublisherHint");
+  const selected = picker ? picker.querySelectorAll('input[type="checkbox"]:checked').length : 0;
+  const total = picker ? picker.querySelectorAll('input[type="checkbox"]').length : 0;
+  const selectAll = document.getElementById("facebookPageSelectAll");
+  if (selectAll) {
+    selectAll.checked = total > 0 && selected === total;
+    selectAll.indeterminate = selected > 0 && selected < total;
+  }
+  if (hint) hint.textContent = selected ? `${selected} Page sẽ nhận chiến dịch này.` : "Chọn ít nhất một Page để bắt đầu.";
+}
+
+function toggleAllFacebookPages(checked) {
+  document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]").forEach((input) => {
+    input.checked = checked;
+  });
+  syncFacebookPublisherSelection();
+}
+
+async function connectFacebookPages() {
+  const status = document.getElementById("facebookConnectionStatus");
+  if (status) status.classList.add("is-loading");
+  try {
+    const response = await fetch("/api/facebook/pages", { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Facebook OAuth chưa được cấu hình.");
+    const payload = await response.json();
+    facebookPublisherState.pages = Array.isArray(payload.pages) ? payload.pages : [];
+    facebookPublisherState.connected = true;
+    renderFacebookPagePicker();
+    if (status) status.innerHTML = '<span class="facebook-status-dot is-live"></span>Facebook đã kết nối';
+  } catch (error) {
+    if (status) {
+      status.classList.remove("is-loading");
+      status.innerHTML = '<span class="facebook-status-dot is-warning"></span>Chưa kết nối Facebook';
+    }
+    showToast?.(error.message || "Chưa thể kết nối Facebook.", "error");
+  }
+}
+
+function previewFacebookMedia(file) {
+  const preview = document.getElementById("facebookMediaPreview");
+  if (!preview || !file) return;
+  const mediaUrl = URL.createObjectURL(file);
+  preview.innerHTML = file.type.startsWith("video/")
+    ? `<video src="${mediaUrl}" controls muted></video><span>${escapeHtml(file.name)}</span>`
+    : `<img src="${mediaUrl}" alt="Xem trước media"><span>${escapeHtml(file.name)}</span>`;
+}
+
+function appendFacebookHistory(item) {
+  facebookPublisherState.history.unshift(item);
+  const history = document.getElementById("facebookPublisherHistory");
+  if (!history) return;
+  history.innerHTML = facebookPublisherState.history.map((entry) => `
+    <div class="facebook-history-row">
+      <span class="facebook-history-status is-${entry.status}"></span>
+      <span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.detail)}</small></span>
+      <time>${escapeHtml(entry.time)}</time>
+    </div>`).join("");
+}
+
+async function submitFacebookPublisher() {
+  const content = document.getElementById("facebookPostContent")?.value.trim() || "";
+  const commentLink = document.getElementById("facebookCommentLink")?.value.trim() || "";
+  const selectedPages = [...document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]:checked")].map((input) => input.value);
+  if (!content) return showToast?.("Hãy nhập nội dung bài đăng.", "error");
+  if (!selectedPages.length) return showToast?.("Hãy chọn ít nhất một Fanpage.", "error");
+  if (commentLink && !/^https?:\/\//i.test(commentLink)) return showToast?.("Link bình luận phải bắt đầu bằng http:// hoặc https://.", "error");
+  const form = new FormData();
+  form.append("content", content);
+  form.append("commentLink", commentLink);
+  form.append("pageIds", JSON.stringify(selectedPages));
+  const file = document.getElementById("facebookMediaInput")?.files?.[0];
+  if (file) form.append("media", file);
+  try {
+    const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
+    if (!response.ok) throw new Error("Facebook Publisher chưa được kết nối với backend.");
+    const payload = await response.json();
+    appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN") });
+    showToast?.("Đã gửi chiến dịch Facebook.", "success");
+  } catch (error) {
+    appendFacebookHistory({ status: "failed", label: "Chiến dịch chưa được gửi", detail: error.message, time: new Date().toLocaleTimeString("vi-VN") });
+    showToast?.(error.message || "Không thể gửi chiến dịch.", "error");
+  }
+}
+
+function initFacebookPublisher() {
+  if (facebookPublisherState.initialized) return;
+  facebookPublisherState.initialized = true;
+  const content = document.getElementById("facebookPostContent");
+  const count = document.getElementById("facebookContentCount");
+  content?.addEventListener("input", () => {
+    if (count) count.textContent = `${content.value.length}/63206`;
+  });
+  document.getElementById("facebookMediaInput")?.addEventListener("change", (event) => previewFacebookMedia(event.target.files?.[0]));
+}
+
 function navigate(page, el) {
   const requestedPage = page;
   if (page === "admin") {
@@ -5645,6 +5768,7 @@ function navigate(page, el) {
   if (page === "create") syncCreateSubtabUI();
   if (page === "links") syncLinksSubtabUI();
   if (page === "qr") renderQrPage();
+  if (page === "facebook") initFacebookPublisher();
   if (page === "bio") renderBioPage();
   if (page === "team") renderTeamPage();
   if (page === "account") renderAccountPage();

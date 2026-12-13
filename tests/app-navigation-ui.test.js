@@ -25,10 +25,12 @@ test("billing uses one payment workspace and keeps direct and legacy URLs compat
   assert.ok(indexHtml.includes("app.js?v=20261201-admin-four-tabs-v32"));
 });
 
-test("unfinished bio is hidden and team navigation has a conditional hook", () => {
+test("unfinished bio, QR, and team navigation are hidden", () => {
   assert.match(indexHtml, /id="bioNavItem"[^>]*hidden/);
+  assert.match(indexHtml, /id="qrNavItem"[^>]*hidden/);
   assert.match(indexHtml, /id="teamNavItem"[^>]*hidden/);
   assert.match(appJs, /function syncWorkspaceNavigation\(\)/);
+  assert.match(appJs, /if \(teamNav\) teamNav\.hidden = true;/);
 });
 
 test("primary sidebar navigation uses keyboard-accessible buttons", () => {
@@ -203,18 +205,19 @@ test("stats summary omits the all-time link total card", () => {
   );
 });
 
-test("mobile app shell uses a persistent five-tab navigation", () => {
+test("mobile app shell uses a persistent four-tab navigation", () => {
   const sidebar = indexHtml.match(/<nav class="snav">([\s\S]*?)<\/nav>/)?.[1] || "";
-  const mobileTabs = sidebar.match(/data-mobile-tab="[^"]+"/g) || [];
+  const mobileTabs = [...sidebar.matchAll(/<button[^>]*data-mobile-tab="([^"]+)"[^>]*>/g)]
+    .filter((match) => !/\shidden(?:\s|>)/.test(match[0]))
+    .map((match) => 'data-mobile-tab="' + match[1] + '"');
   assert.deepEqual(mobileTabs, [
     'data-mobile-tab="dashboard"',
     'data-mobile-tab="stats"',
     'data-mobile-tab="links"',
     'data-mobile-tab="create"',
-    'data-mobile-tab="qr"',
   ]);
   assert.match(appCss, /Mobile workspace navigation and content distillation v11/);
-  assert.match(appCss, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(appCss, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(appCss, /#appScreen \.tb-menu-btn,[\s\S]*?#appScreen \.sidebar-backdrop \{[\s\S]*?display: none !important;/);
   assert.match(appCss, /padding-bottom: calc\(98px \+ env\(safe-area-inset-bottom\)\)/);
 });
@@ -251,4 +254,26 @@ test("app shell exposes one main landmark and accessible account trigger", () =>
   assert.match(appCss, /Desktop accessibility contrast v31/);
   assert.match(appCss, /\.tb-logo span \{[\s\S]*?color: var\(--brand-d\);/);
   assert.match(appCss, /#page-dashboard \.signal-core small \{[\s\S]*?opacity: 1;/);
+});
+test("facebook publisher has a dedicated workspace and preserves mobile navigation", () => {
+  const facebookPage = indexHtml.match(/id="page-facebook"([\s\S]*?)id="page-qr"/)?.[1] || "";
+  assert.match(indexHtml, /onclick="navigate\('facebook', this\)"/);
+  assert.match(indexHtml, /id="facebookPublisherNavItem"/);
+  assert.match(facebookPage, /id="facebookPagePicker"/);
+  assert.match(facebookPage, /id="facebookPostContent"/);
+  assert.match(facebookPage, /id="facebookCommentLink"/);
+  assert.match(facebookPage, /onclick="submitFacebookPublisher\(\)"/);
+  assert.match(appJs, /"facebook"/);
+  assert.match(appCss, /Facebook publisher workspace v1/);
+  assert.match(apiIndex, /"\/facebook"/);
+  assert.deepEqual(
+    (indexHtml.match(/data-mobile-tab="[^"]+"/g) || []).slice(-5),
+    [
+      'data-mobile-tab="dashboard"',
+      'data-mobile-tab="stats"',
+      'data-mobile-tab="links"',
+      'data-mobile-tab="create"',
+      'data-mobile-tab="qr"',
+    ],
+  );
 });
