@@ -5731,7 +5731,8 @@ function initFacebookPublisher() {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
   if (facebookPublisherState.initialized) return;
-  facebookPublisherState.initialized = true;`n  window.setTimeout(() => loadFacebookPages(), 0);
+  facebookPublisherState.initialized = true;
+  window.setTimeout(() => loadFacebookPages(), 0);
   const content = document.getElementById("facebookPostContent");
   const count = document.getElementById("facebookContentCount");
   content?.addEventListener("input", () => {
