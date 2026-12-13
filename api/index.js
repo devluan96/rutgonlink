@@ -594,6 +594,17 @@ async function graphRequest(pathname, options = {}) {
   return payload;
 }
 
+function resolveFacebookPublishedPostId(post) {
+  if (!post || typeof post !== "object") return null;
+  return String(post.post_id || post.id || "").trim() || null;
+}
+
+function getFacebookPublishParameters(scheduledPublishTime) {
+  const params = { published: scheduledPublishTime ? "false" : "true" };
+  if (scheduledPublishTime) params.scheduled_publish_time = scheduledPublishTime;
+  return params;
+}
+
 app.get("/api/facebook/oauth/start", requireAuth, (req, res) => {
   if (!FACEBOOK_APP_ID || !FACEBOOK_APP_SECRET || !FACEBOOK_REDIRECT_URI) {
     return res.status(503).json({ code: "FACEBOOK_OAUTH_NOT_CONFIGURED", message: "Thiếu cấu hình Facebook OAuth trên server." });
@@ -2165,24 +2176,28 @@ app.post("/api/facebook/publish", requireAuth, handleFacebookMediaUpload, async 
         form.append("source", mediaBlob, req.file.originalname);
         form.append(req.file.mimetype.startsWith("video/") ? "description" : "message", content);
         form.append("access_token", pageToken);
-        if (scheduledPublishTime) {
-          form.append("published", "false");
-          form.append("scheduled_publish_time", scheduledPublishTime);
-        }
+        const publishParams = getFacebookPublishParameters(scheduledPublishTime);
+        form.append("published", publishParams.published);
+        if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
         post = await graphRequest("/" + page.id + "/" + (req.file.mimetype.startsWith("video/") ? "videos" : "photos"), { method: "POST", body: form });
       } else {
-        const feedParams = { message: content, access_token: pageToken };
-        if (scheduledPublishTime) {
-          feedParams.published = "false";
-          feedParams.scheduled_publish_time = scheduledPublishTime;
-        }
+        const feedParams = { message: content, access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime) };
         post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
       }
-      if (commentLinks.length && post && post.id) {
-        for (const commentLink of commentLinks) {
-          await graphRequest("/" + post.id + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
+      const publishedPostId = resolveFacebookPublishedPostId(post);
+      let publishedPost = null;
+      if (publishedPostId && !scheduledPublishTime) {
+        publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
+        if (publishedPost.is_published !== true || publishedPost.is_hidden === true) {
+          throw new Error("Facebook chưa đưa bài của Page vào Feed công khai.");
         }
-      }      results.push({ pageId: page.id, pageName: page.name, postId: post && post.id || null });
+      }
+      if (commentLinks.length && publishedPostId) {
+        for (const commentLink of commentLinks) {
+          await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
+        }
+      }
+      results.push({ pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null });
     }
     return res.json({ message: scheduledPublishTime ? "Da len lich tren " + results.length + " Page." : "Da dang len " + results.length + " Page.", scheduledAt: scheduledAt || null, results });
   } catch (error) {
@@ -14820,6 +14835,8 @@ module.exports.__testUtils = {
   getEffectiveUserPlan,
   extractClickGeo,
   buildStatsAnalyticsWithRecentBuckets,
+  resolveFacebookPublishedPostId,
+  getFacebookPublishParameters,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
