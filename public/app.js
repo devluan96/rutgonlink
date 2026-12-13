@@ -5653,7 +5653,7 @@ function toggleAllFacebookPages(checked) {
   syncFacebookPublisherSelection();
 }
 
-async function connectFacebookPages() {
+async function loadFacebookPages() {
   const status = document.getElementById("facebookConnectionStatus");
   if (status) status.classList.add("is-loading");
   try {
@@ -5719,7 +5719,18 @@ async function submitFacebookPublisher() {
   }
 }
 
+function connectFacebookPages() {
+  window.location.assign("/api/facebook/oauth/start");
+}
+
 function initFacebookPublisher() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("facebook_connected") || params.has("facebook_error")) {
+    if (params.get("facebook_error")) showToast?.(params.get("facebook_error"), "error");
+    else showToast?.("Facebook đã kết nối.", "success");
+    window.history.replaceState({}, document.title, window.location.pathname);
+    window.setTimeout(() => loadFacebookPages(), 0);
+  }
   if (facebookPublisherState.initialized) return;
   facebookPublisherState.initialized = true;
   const content = document.getElementById("facebookPostContent");
