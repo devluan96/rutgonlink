@@ -3055,7 +3055,7 @@ const FACEBOOK_APP_ID = (process.env.FACEBOOK_APP_ID || "").trim();
 const FACEBOOK_APP_SECRET = (process.env.FACEBOOK_APP_SECRET || "").trim();
 const FACEBOOK_REDIRECT_URI = (process.env.FACEBOOK_REDIRECT_URI || BASE_URL + "/api/facebook/oauth/callback").trim();
 const FACEBOOK_GRAPH_VERSION = "v27.0";
-const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_manage_posts,pages_manage_engagement";
+const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement";
 const TIKTOK_PRODUCT_PATH_PATTERN =
   /\/(?:view\/product|(?:[a-z]{2}(?:-[a-z]{2})?\/)?pdp)\/(\d+)/i;
 
