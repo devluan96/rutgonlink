@@ -5915,12 +5915,13 @@ async function deleteFacebookCampaign(index) {
 
 async function submitFacebookPublisher() {
   const content = document.getElementById("facebookPostContent")?.value.trim() || "";
-  const commentLinks = (document.getElementById("facebookCommentLink")?.value || "").split(/\r?\n/).map((link) => link.trim()).filter(Boolean);
+  const commentLines = (document.getElementById("facebookCommentLink")?.value || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
   const scheduledAt = document.getElementById("facebookScheduledAt")?.value || "";
   const selectedPages = [...document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]:checked")].map((input) => input.value);
   if (!content) return showToast?.("Hãy nhập nội dung bài đăng.", "error");
   if (!selectedPages.length) return showToast?.("Hãy chọn ít nhất một Fanpage.", "error");
-  if (commentLinks.some((link) => !/^https?:\/\//i.test(link))) return showToast?.("Mỗi link bình luận phải bắt đầu bằng http:// hoặc https://.", "error");
+  if (commentLines.length !== commentLinks.length) return showToast?.("Mỗi dòng bình luận cần có một URL http:// hoặc https://.", "error");
   const form = new FormData();
   form.append("content", content);
   form.append("commentLink", commentLinks.join("\n"));
