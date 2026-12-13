@@ -19810,3 +19810,597 @@ html[data-accent] #page-dashboard .signal-core {
     width: 94%;
   }
 }
+
+/* Signal Glass navigation polish v1: sculpted shell + spatial tab transitions */
+#appScreen .topbar { position: relative; isolation: isolate; overflow: visible; border: 1px solid color-mix(in srgb, var(--accent-base) 13%, var(--border)); border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--bg2) 96%, white), color-mix(in srgb, var(--bg3) 86%, transparent)); box-shadow: 0 14px 28px rgba(35, 28, 82, .07), 0 2px 0 rgba(255,255,255,.72) inset, 0 -1px 0 rgba(20,24,45,.04) inset; }
+#appScreen .tb-tabs { position: relative; align-self: center; height: 42px; padding: 4px; gap: 3px; border: 1px solid color-mix(in srgb, var(--border) 72%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--bg3) 78%, transparent); box-shadow: 0 4px 12px rgba(42,34,88,.05) inset; }
+#appScreen .tb-tab { height: 32px; z-index: 1; border-radius: 10px; font-weight: 700; transition: color 180ms ease, transform 180ms cubic-bezier(.22,1,.36,1); }
+#appScreen .tb-tab::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-base) 19%, white), color-mix(in srgb, var(--accent-base) 8%, transparent)); box-shadow: 0 5px 12px color-mix(in srgb, var(--accent-base) 16%, transparent), 0 1px 0 rgba(255,255,255,.7) inset; opacity: 0; transform: scale(.86); transition: opacity 220ms ease, transform 260ms cubic-bezier(.22,1,.36,1); }
+#appScreen .tb-tab.active::before { opacity: 1; transform: scale(1); }
+#appScreen .tb-tab::after { left: 18px; right: 18px; bottom: -5px; height: 2px; border-radius: 999px; background: var(--accent-base); box-shadow: 0 0 12px color-mix(in srgb, var(--accent-base) 45%, transparent); }
+#appScreen .tb-tab:hover:not(.active) { transform: translateY(-1px); }
+#appScreen .tb-search, #appScreen .tb-create-btn, #appScreen .tb-user { transition: transform 180ms cubic-bezier(.22,1,.36,1), box-shadow 180ms ease, border-color 180ms ease; }
+#appScreen .tb-search:focus-within, #appScreen .tb-create-btn:hover, #appScreen .tb-user:hover { transform: translateY(-2px); box-shadow: 0 9px 20px color-mix(in srgb, var(--accent-base) 13%, transparent); }
+@media (min-width: 1025px) {
+  #appScreen .sidebar { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--accent-base) 28%, transparent); border-radius: 20px; background: radial-gradient(circle at 20% 4%, rgba(255,255,255,.22), transparent 23%), linear-gradient(155deg, color-mix(in srgb, var(--accent-base) 96%, #10142a), color-mix(in srgb, var(--accent-strong) 90%, #111426)); box-shadow: 0 18px 36px color-mix(in srgb, var(--accent-base) 18%, transparent), 4px 0 0 rgba(255,255,255,.08) inset, -1px 0 0 rgba(9,13,35,.2) inset; }
+  #appScreen .sitem { border: 1px solid transparent; transition: transform 190ms cubic-bezier(.22,1,.36,1), background 190ms ease, box-shadow 190ms ease, color 190ms ease; }
+  #appScreen .sitem:hover { transform: translateY(-2px) translateX(1px); border-color: rgba(255,255,255,.12); box-shadow: 0 8px 16px rgba(20,12,60,.14); }
+  #appScreen .sitem.active { transform: translateY(-2px) translateX(2px); border-color: rgba(255,255,255,.7); box-shadow: 0 12px 22px rgba(25,15,75,.24), 0 1px 0 rgba(255,255,255,.95) inset; }
+  #appScreen .sitem.active svg { filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--accent-base) 28%, transparent)); transform: scale(1.08); }
+  #appScreen .sitem svg { transition: transform 200ms cubic-bezier(.22,1,.36,1), filter 200ms ease; }
+}
+#appScreen .page.page-entering { animation: signal-page-enter 420ms cubic-bezier(.22,1,.36,1) both; transform-origin: 24px 18px; }
+@keyframes signal-page-enter { 0% { opacity: 0; transform: translate3d(0,12px,0) scale(.992); filter: blur(3px); } 55% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { #appScreen .page.page-entering, #appScreen .sitem, #appScreen .tb-tab, #appScreen .tb-search, #appScreen .tb-create-btn, #appScreen .tb-user { animation: none !important; transition: none !important; transform: none !important; filter: none !important; } }
+
+/* Orbital Rail v2: signature desktop navigation */
+@media (min-width: 1025px) {
+  #appScreen {
+    --sidebar: 228px;
+  }
+
+  #appScreen .sidebar {
+    width: var(--sidebar);
+    border-radius: 22px;
+    background:
+      radial-gradient(circle at 88% 4%, rgba(45, 212, 191, .3), transparent 26%),
+      radial-gradient(circle at 8% 96%, rgba(20, 184, 166, .16), transparent 30%),
+      linear-gradient(165deg, #102a3b 0%, #0d1c2a 55%, #0a1521 100%);
+    box-shadow:
+      0 24px 46px rgba(8, 24, 38, .22),
+      8px 0 0 rgba(255, 255, 255, .035) inset,
+      -1px 0 0 rgba(45, 212, 191, .3) inset;
+  }
+
+  html[data-theme="light"] #appScreen .sidebar {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(45, 212, 191, .22), transparent 28%),
+      linear-gradient(165deg, #123d48 0%, #0d2d39 54%, #102332 100%);
+  }
+
+  #appScreen .sidebar::before {
+    content: "BOCLINK / WORKSPACE";
+    position: absolute;
+    top: 14px;
+    left: 22px;
+    z-index: 2;
+    color: rgba(204, 251, 241, .58);
+    font: 800 9px/1 "Space Grotesk", sans-serif;
+    letter-spacing: .16em;
+    pointer-events: none;
+  }
+
+  #appScreen .snav {
+    padding: 54px 14px 16px;
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+
+  #appScreen .snav::-webkit-scrollbar { display: none; }
+
+  #appScreen .sgroup {
+    display: block;
+    padding: 16px 12px 8px;
+    color: rgba(153, 246, 228, .58);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .16em;
+  }
+
+  #appScreen .sitem {
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    margin: 0 0 6px;
+    padding: 0 14px;
+    justify-content: flex-start;
+    gap: 12px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: rgba(226, 232, 240, .72);
+    text-align: left;
+    transition: transform 220ms cubic-bezier(.22,1,.36,1), color 180ms ease, background 180ms ease, box-shadow 220ms ease, border-color 180ms ease;
+  }
+
+  #appScreen .sitem::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 999px;
+    background: #5eead4;
+    box-shadow: 0 0 16px rgba(94, 234, 212, .8);
+    opacity: 0;
+    transform: scaleY(.35);
+    transition: opacity 220ms ease, transform 220ms cubic-bezier(.22,1,.36,1);
+  }
+
+  #appScreen .sitem:hover {
+    color: #f0fdfa;
+    background: rgba(94, 234, 212, .1);
+    border-color: rgba(153, 246, 228, .16);
+    transform: translateX(4px);
+    box-shadow: 0 10px 20px rgba(2, 12, 22, .14);
+  }
+
+  #appScreen .sitem.active {
+    color: #ecfeff;
+    background: linear-gradient(100deg, rgba(45, 212, 191, .3), rgba(45, 212, 191, .08));
+    border-color: rgba(153, 246, 228, .24);
+    box-shadow:
+      0 12px 24px rgba(2, 12, 22, .2),
+      0 1px 0 rgba(255, 255, 255, .18) inset;
+    transform: translateX(5px);
+  }
+
+  #appScreen .sitem.active::before {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  #appScreen .sitem svg {
+    flex: 0 0 19px;
+    width: 19px;
+    height: 19px;
+    color: #99f6e4;
+    opacity: .82;
+    transition: transform 220ms cubic-bezier(.22,1,.36,1), color 180ms ease, filter 180ms ease;
+  }
+
+  #appScreen .sitem.active svg {
+    color: #5eead4;
+    opacity: 1;
+    transform: scale(1.1) rotate(-4deg);
+    filter: drop-shadow(0 3px 7px rgba(45, 212, 191, .42));
+  }
+
+  #appScreen .sitem .slabel {
+    display: block;
+    max-width: none;
+    overflow: visible;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  #appScreen .sitem .sbadge {
+    right: 12px;
+    top: 15px;
+    background: #5eead4;
+    color: #07323b;
+    box-shadow: 0 0 12px rgba(94, 234, 212, .38);
+  }
+
+  #appScreen .sfooter {
+    display: block;
+    padding: 12px 14px 14px;
+  }
+
+  #appScreen .upgrade-box {
+    position: relative;
+    overflow: hidden;
+    padding: 14px;
+    border: 1px solid rgba(153, 246, 228, .18);
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(45, 212, 191, .14), rgba(15, 23, 42, .3));
+    box-shadow: 0 10px 22px rgba(2, 12, 22, .16), 0 1px 0 rgba(255,255,255,.1) inset;
+  }
+
+  #appScreen .upgrade-box::after {
+    content: "";
+    position: absolute;
+    width: 70px;
+    height: 70px;
+    right: -24px;
+    top: -26px;
+    border: 1px solid rgba(94, 234, 212, .3);
+    border-radius: 50%;
+    box-shadow: 0 0 0 10px rgba(94, 234, 212, .06), 0 0 0 20px rgba(94, 234, 212, .035);
+    pointer-events: none;
+  }
+
+  #appScreen .upgrade-box h4,
+  #appScreen .upgrade-box p { position: relative; z-index: 1; }
+
+  #appScreen .upgrade-box h4 {
+    color: #ccfbf1;
+    font-size: 12px;
+  }
+
+  #appScreen .upgrade-box p {
+    color: rgba(204, 251, 241, .64);
+    line-height: 1.45;
+  }
+
+  #appScreen .btn-up {
+    position: relative;
+    z-index: 1;
+    border-radius: 999px;
+    background: #5eead4;
+    color: #07323b;
+    box-shadow: 0 7px 15px rgba(45, 212, 191, .22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #appScreen .sitem,
+  #appScreen .sitem::before,
+  #appScreen .sitem svg { transition: none !important; }
+}
+
+
+/* Orbital Rail light-mode contrast correction */
+@media (min-width: 1025px) {
+  html[data-theme="light"] #appScreen .sidebar {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(45, 212, 191, .13), transparent 28%),
+      linear-gradient(165deg, #fbfdff 0%, #f4f8fc 100%);
+    border-color: rgba(37, 99, 235, .18);
+    box-shadow:
+      0 22px 44px rgba(30, 64, 175, .1),
+      4px 0 0 rgba(255, 255, 255, .92) inset,
+      -1px 0 0 rgba(37, 99, 235, .08) inset;
+  }
+
+  html[data-theme="light"] #appScreen .sidebar::before {
+    color: #0f766e;
+    opacity: .72;
+  }
+
+  html[data-theme="light"] #appScreen .sgroup {
+    color: #0f9f91;
+  }
+
+  html[data-theme="light"] #appScreen .sitem {
+    color: #52627a;
+  }
+
+  html[data-theme="light"] #appScreen .sitem svg {
+    color: #5eead4;
+    opacity: .95;
+  }
+
+  html[data-theme="light"] #appScreen .sitem:hover {
+    color: #17324d;
+    background: rgba(37, 99, 235, .08);
+    border-color: rgba(37, 99, 235, .16);
+  }
+
+  html[data-theme="light"] #appScreen .sitem.active {
+    color: #1d4ed8;
+    background: linear-gradient(100deg, rgba(37, 99, 235, .15), rgba(96, 165, 250, .1));
+    border-color: rgba(37, 99, 235, .3);
+    box-shadow: 0 10px 20px rgba(37, 99, 235, .12), 0 1px 0 rgba(255,255,255,.9) inset;
+  }
+
+  html[data-theme="light"] #appScreen .sitem.active svg {
+    color: #2dd4bf;
+  }
+
+  html[data-theme="light"] #appScreen .upgrade-box {
+    border-color: rgba(20, 184, 166, .2);
+    background: linear-gradient(145deg, rgba(20, 184, 166, .1), rgba(255,255,255,.7));
+  }
+
+  html[data-theme="light"] #appScreen .upgrade-box h4 {
+    color: #0f766e;
+  }
+
+  html[data-theme="light"] #appScreen .upgrade-box p {
+    color: #557080;
+  }
+}
+
+
+/* Orbital Rail accent binding: every desktop navigation state follows the selected color */
+@media (min-width: 1025px) {
+  #appScreen .sidebar {
+    background:
+      radial-gradient(circle at 88% 4%, color-mix(in srgb, var(--accent-base) 20%, transparent), transparent 28%),
+      linear-gradient(165deg, color-mix(in srgb, var(--accent-base) 10%, var(--bg2)), var(--bg2));
+    border-color: color-mix(in srgb, var(--accent-base) 30%, var(--border));
+    box-shadow:
+      0 22px 44px color-mix(in srgb, var(--accent-base) 12%, transparent),
+      4px 0 0 rgba(255, 255, 255, .76) inset,
+      -1px 0 0 color-mix(in srgb, var(--accent-base) 12%, transparent) inset;
+  }
+
+  #appScreen .sidebar::before {
+    color: var(--accent-strong);
+  }
+
+  #appScreen .sgroup {
+    color: color-mix(in srgb, var(--accent-strong) 84%, var(--text2));
+  }
+
+  #appScreen .sitem {
+    color: var(--text2);
+  }
+
+  #appScreen .sitem::before {
+    background: var(--accent-base);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--accent-base) 72%, transparent);
+  }
+
+  #appScreen .sitem svg {
+    color: var(--accent-base);
+  }
+
+  #appScreen .sitem:hover {
+    color: var(--text);
+    background: var(--accent-surface-soft);
+    border-color: var(--accent-border);
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--accent-base) 10%, transparent);
+  }
+
+  #appScreen .sitem.active {
+    color: var(--accent-strong);
+    background: linear-gradient(100deg, var(--accent-surface), var(--accent-surface-soft));
+    border-color: var(--accent-border-strong);
+    box-shadow:
+      0 12px 24px color-mix(in srgb, var(--accent-base) 14%, transparent),
+      0 1px 0 rgba(255,255,255,.82) inset;
+  }
+
+  #appScreen .sitem.active svg {
+    color: var(--accent-base);
+    filter: drop-shadow(0 3px 7px color-mix(in srgb, var(--accent-base) 34%, transparent));
+  }
+
+  #appScreen .sitem[data-mobile-tab="create"] {
+    color: var(--text2);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  #appScreen .sitem[data-mobile-tab="create"]:hover {
+    color: var(--text);
+    background: var(--accent-surface-soft);
+    border-color: var(--accent-border);
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--accent-base) 10%, transparent);
+  }
+
+  #appScreen .sitem[data-mobile-tab="create"].active {
+    color: var(--accent-strong);
+    background: linear-gradient(100deg, var(--accent-surface), var(--accent-surface-soft));
+    border-color: var(--accent-border-strong);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--accent-base) 14%, transparent);
+  }
+
+  #appScreen .sitem .sbadge {
+    background: var(--accent-base);
+    color: var(--accent-contrast);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent-base) 38%, transparent);
+  }
+
+  #appScreen .upgrade-box {
+    border-color: var(--accent-border);
+    background: linear-gradient(145deg, var(--accent-surface), color-mix(in srgb, var(--bg2) 82%, transparent));
+  }
+
+  #appScreen .upgrade-box h4 {
+    color: var(--accent-strong);
+  }
+
+  #appScreen .btn-up {
+    background: var(--accent-base);
+    color: var(--accent-contrast);
+    box-shadow: 0 7px 15px color-mix(in srgb, var(--accent-base) 24%, transparent);
+  }
+}
+@media (min-width: 1025px) {
+  #appScreen .sidebar .sitem svg,
+  #appScreen .sidebar .sitem.active svg {
+    color: var(--accent-base) !important;
+    stroke: currentColor;
+  }
+
+  #appScreen .sidebar .sitem .slabel {
+    color: var(--text2);
+  }
+
+  #appScreen .sidebar .sitem.active .slabel,
+  #appScreen .sidebar .sgroup {
+    color: var(--accent-strong) !important;
+  }
+
+  #appScreen .sidebar .sitem.active {
+    color: var(--accent-strong) !important;
+  }
+
+  #appScreen .sidebar .sitem::before {
+    background: var(--accent-base) !important;
+    box-shadow: 0 0 16px color-mix(in srgb, var(--accent-base) 72%, transparent) !important;
+  }
+
+  #appScreen .sidebar .sbadge {
+    background: var(--accent-base) !important;
+    color: var(--accent-contrast) !important;
+  }
+}@media (min-width: 1025px) {
+  #appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) {
+    display: flex !important;
+    color: var(--accent-strong) !important;
+    background: var(--accent-surface) !important;
+    border: 1px solid var(--accent-border) !important;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-base) 12%, transparent) !important;
+  }
+
+  #appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) .slabel {
+    color: var(--accent-strong) !important;
+  }
+
+  #appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) svg {
+    color: var(--accent-base) !important;
+  }
+
+  #appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+    color: var(--accent-contrast) !important;
+    background: var(--accent-base) !important;
+    border-color: var(--accent-base) !important;
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--accent-base) 28%, transparent) !important;
+  }
+
+  #appScreen .sidebar .sitem[data-mobile-tab="create"].active .slabel,
+  #appScreen .sidebar .sitem[data-mobile-tab="create"].active svg {
+    color: var(--accent-contrast) !important;
+  }
+}/* Final create navigation state override */
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) {
+  color: var(--accent-strong) !important;
+  background: var(--accent-surface) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-base) 12%, transparent) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) .slabel {
+  color: var(--accent-strong) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) svg {
+  color: var(--accent-base) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+  color: var(--accent-contrast) !important;
+  background: var(--accent-base) !important;
+  border-color: var(--accent-base) !important;
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--accent-base) 28%, transparent) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active .slabel,
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active svg {
+  color: var(--accent-contrast) !important;
+}/* Create CTA keeps its purple surface with readable contrast when idle */
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active),
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) .slabel,
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) svg {
+  color: var(--accent-contrast) !important;
+  -webkit-text-fill-color: var(--accent-contrast) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) {
+  background: var(--accent-base) !important;
+  border-color: var(--accent-base) !important;
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--accent-base) 24%, transparent) !important;
+}/* Quiet idle navigation: accent belongs to the selected destination */
+#appScreen .sidebar .sitem:not(.active) {
+  color: var(--text2) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transform: none;
+}
+#appScreen .sidebar .sitem:not(.active) .slabel {
+  color: var(--text2) !important;
+}
+#appScreen .sidebar .sitem:not(.active) svg {
+  color: var(--text3) !important;
+  filter: none !important;
+  transform: none !important;
+}
+#appScreen .sidebar .sitem:not(.active):hover {
+  color: var(--text) !important;
+  background: var(--accent-surface-soft) !important;
+  border-color: var(--accent-border) !important;
+  transform: translateX(3px);
+}
+#appScreen .sidebar .sitem:not(.active):hover svg {
+  color: var(--accent-base) !important;
+}
+#appScreen .sidebar .sitem.active,
+#appScreen .sidebar .sitem.active .slabel {
+  color: var(--accent-strong) !important;
+}
+#appScreen .sidebar .sitem.active svg {
+  color: var(--accent-base) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active),
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) .slabel {
+  color: var(--text2) !important;
+  -webkit-text-fill-color: var(--text2) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:not(.active) svg {
+  color: var(--text3) !important;
+}/* Create tab follows the same navigation treatment as every other item */
+#appScreen .sidebar .sitem[data-mobile-tab="create"] {
+  color: var(--text2) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transform: none;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"] .slabel {
+  color: var(--text2) !important;
+  -webkit-text-fill-color: var(--text2) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"] svg {
+  color: var(--text3) !important;
+  filter: none !important;
+  transform: none !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:hover {
+  color: var(--text) !important;
+  background: var(--accent-surface-soft) !important;
+  border-color: var(--accent-border) !important;
+  transform: translateX(3px);
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:hover .slabel {
+  color: var(--text) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"]:hover svg {
+  color: var(--accent-base) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+  color: var(--accent-strong) !important;
+  background: var(--accent-surface) !important;
+  border-color: var(--accent-border-strong) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--accent-base) 14%, transparent) !important;
+  transform: translateX(5px);
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active .slabel {
+  color: var(--accent-strong) !important;
+  -webkit-text-fill-color: var(--accent-strong) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active svg {
+  color: var(--accent-base) !important;
+}/* Create active state is identical to every other active sidebar item */
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active {
+  color: var(--accent-strong) !important;
+  background: linear-gradient(100deg, var(--accent-surface), var(--accent-surface-soft)) !important;
+  border: 1px solid var(--accent-border-strong) !important;
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--accent-base) 14%, transparent) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active .slabel {
+  color: var(--accent-strong) !important;
+  -webkit-text-fill-color: var(--accent-strong) !important;
+}
+#appScreen .sidebar .sitem[data-mobile-tab="create"].active svg {
+  color: var(--accent-base) !important;
+}/* Dark mode top navigation: controlled contrast, no white glare */
+html[data-theme="dark"] #appScreen .tb-tabs {
+  background: color-mix(in srgb, var(--bg3) 92%, black);
+  border-color: color-mix(in srgb, var(--accent-base) 22%, var(--border));
+  box-shadow: 0 4px 12px rgba(0,0,0,.22) inset;
+}
+html[data-theme="dark"] #appScreen .tb-tab {
+  color: var(--text2);
+}
+html[data-theme="dark"] #appScreen .tb-tab::before {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-base) 22%, var(--bg3)), color-mix(in srgb, var(--accent-base) 10%, transparent));
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--accent-base) 18%, transparent), 0 1px 0 rgba(255,255,255,.06) inset;
+}
+html[data-theme="dark"] #appScreen .tb-tab.active {
+  color: var(--accent-base);
+}
+html[data-theme="dark"] #appScreen .tb-tab.active::after {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-base) 34%, transparent);
+}/* Dashboard workspace alignment: match stats and operational tabs */
+@media (min-width: 1101px) {
+  #page-dashboard.active {
+    width: min(100%, 1560px) !important;
+    max-width: 1560px !important;
+    margin-inline: auto !important;
+  }
+}

@@ -5628,6 +5628,18 @@ function navigate(page, el) {
   nextPage?.classList.add("active");
   animatePageEntry(nextPage);
   if (el) el.classList.add("active");
+  document.querySelectorAll(".sidebar .sitem[data-mobile-tab]").forEach((item) => {
+    if (item.dataset.mobileTab !== "create") return;
+    const isCreateActive = item.classList.contains("active");
+    item.style.setProperty("background", isCreateActive ? "var(--accent-surface)" : "transparent", "important");
+    item.style.setProperty("border-color", isCreateActive ? "var(--accent-border-strong)" : "transparent", "important");
+    item.style.setProperty("box-shadow", isCreateActive ? "0 12px 24px color-mix(in srgb, var(--accent-base) 14%, transparent)" : "none", "important");
+    item.style.setProperty("color", isCreateActive ? "var(--accent-strong)" : "var(--text2)", "important");
+    const label = item.querySelector(".slabel");
+    const icon = item.querySelector("svg");
+    label?.style.setProperty("color", isCreateActive ? "var(--accent-strong)" : "var(--text2)", "important");
+    icon?.style.setProperty("color", isCreateActive ? "var(--accent-base)" : "var(--text3)", "important");
+  });
   syncPrimaryNavigationState(page);
   if (page === "links") applyLinkFilters();
   if (page === "create") syncCreateSubtabUI();
