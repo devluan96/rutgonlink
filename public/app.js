@@ -5758,8 +5758,8 @@ async function editFacebookPost(pageId, postId, currentMessage) {
     body: JSON.stringify({ pageId, postId, message: message.trim() }),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) return showToast?.(payload.message || "Không sửa được bài đăng.", "error");
-  showToast?.("Đã sửa bài đăng.", "success");
+  if (!response.ok) return toast(payload.message || "Không sửa được bài đăng.", "error");
+  toast("Đã sửa bài đăng.", "success");
   void loadFacebookPosts();
 }
 
@@ -5772,8 +5772,8 @@ async function deleteFacebookPost(pageId, postId) {
     body: JSON.stringify({ pageId, postId }),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) return showToast?.(payload.message || "Không xóa được bài đăng.", "error");
-  showToast?.("Đã xóa bài đăng.", "success");
+  if (!response.ok) return toast(payload.message || "Không xóa được bài đăng.", "error");
+  toast("Đã xóa bài đăng.", "success");
   void loadFacebookPosts();
 }
 function renderFacebookPagePicker() {
@@ -5842,7 +5842,7 @@ async function loadFacebookPages() {
       status.classList.remove("is-loading");
       status.innerHTML = '<span class="facebook-status-dot is-warning"></span>Chưa kết nối Facebook';
     }
-    showToast?.(error.message || "Chưa thể kết nối Facebook.", "error");
+    toast(error.message || "Chưa thể kết nối Facebook.", "error");
   }
 }
 
@@ -5853,13 +5853,13 @@ function previewFacebookMedia(file) {
   if (file.size > 4 * 1024 * 1024) {
     if (input) input.value = "";
     preview.innerHTML = "<span>Ảnh/video vượt quá giới hạn 4 MB</span>";
-    showToast?.("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
+    toast("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
     return;
   }
   if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
     if (input) input.value = "";
     preview.innerHTML = "<span>Định dạng media không được hỗ trợ</span>";
-    showToast?.("Chỉ hỗ trợ ảnh hoặc video.", "error");
+    toast("Chỉ hỗ trợ ảnh hoặc video.", "error");
     return;
   }
   const mediaUrl = URL.createObjectURL(file);
@@ -5909,8 +5909,8 @@ async function deleteFacebookCampaign(index) {
   if (!items.length || !window.confirm("Xóa chiến dịch này trên tất cả Page đã đăng?")) return;
   const response = await fetch("/api/facebook/posts/delete-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items }) });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) return showToast?.(payload.message || "Không xóa được chiến dịch.", "error");
-  showToast?.(payload.message || "Đã xóa chiến dịch.", "success");
+  if (!response.ok) return toast(payload.message || "Không xóa được chiến dịch.", "error");
+  toast(payload.message || "Đã xóa chiến dịch.", "success");
 }
 
 function setFacebookPublishBusy(isBusy) {
@@ -5936,9 +5936,9 @@ async function submitFacebookPublisher() {
   const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
   const scheduledAt = document.getElementById("facebookScheduledAt")?.value || "";
   const selectedPages = [...document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]:checked")].map((input) => input.value);
-  if (!content) return showToast?.("Hãy nhập nội dung bài đăng.", "error");
-  if (!selectedPages.length) return showToast?.("Hãy chọn ít nhất một Fanpage.", "error");
-  if (commentLines.length !== commentLinks.length) return showToast?.("Mỗi dòng bình luận cần có một URL http:// hoặc https://.", "error");
+  if (!content) return toast("Hãy nhập nội dung bài đăng.", "error");
+  if (!selectedPages.length) return toast("Hãy chọn ít nhất một Fanpage.", "error");
+  if (commentLines.length !== commentLinks.length) return toast("Mỗi dòng bình luận cần có một URL http:// hoặc https://.", "error");
   const form = new FormData();
   form.append("content", content);
   form.append("commentLink", commentLinks.join("\n"));
@@ -5946,7 +5946,7 @@ async function submitFacebookPublisher() {
   form.append("pageIds", JSON.stringify(selectedPages));
   const file = document.getElementById("facebookMediaInput")?.files?.[0];
   if (file) {
-    if (file.size > 4 * 1024 * 1024) return showToast?.("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
+    if (file.size > 4 * 1024 * 1024) return toast("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
     form.append("media", file);
   }
   setFacebookPublishBusy(true);
@@ -5956,10 +5956,10 @@ async function submitFacebookPublisher() {
     if (!response.ok) throw new Error(payload.message || "Không thể gửi chiến dịch Facebook.");
     appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN"), results: payload.results || [], scheduledAt: payload.scheduledAt || null });
     const successMessage = payload.scheduledAt ? `Đã lên lịch đăng cho ${selectedPages.length} Page.` : `Đăng bài thành công trên ${selectedPages.length} Page.`;
-    showToast?.(successMessage, "success");
+    toast(successMessage, "success");
   } catch (error) {
     appendFacebookHistory({ status: "failed", label: "Chiến dịch chưa được gửi", detail: error.message, time: new Date().toLocaleTimeString("vi-VN") });
-    showToast?.(error.message || "Không thể gửi chiến dịch.", "error");
+    toast(error.message || "Không thể gửi chiến dịch.", "error");
   } finally {
     setFacebookPublishBusy(false);
   }
@@ -5972,8 +5972,8 @@ function connectFacebookPages() {
 function initFacebookPublisher() {
   const params = new URLSearchParams(window.location.search);
   if (params.has("facebook_connected") || params.has("facebook_error")) {
-    if (params.get("facebook_error")) showToast?.(params.get("facebook_error"), "error");
-    else showToast?.("Facebook đã kết nối.", "success");
+    if (params.get("facebook_error")) toast(params.get("facebook_error"), "error");
+    else toast("Facebook đã kết nối.", "success");
     window.history.replaceState({}, document.title, window.location.pathname);
   }
   const refreshAfterOAuth = params.has("facebook_connected");
