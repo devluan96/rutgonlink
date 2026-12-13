@@ -5779,7 +5779,10 @@ function navigate(page, el) {
   if (page === "create") syncCreateSubtabUI();
   if (page === "links") syncLinksSubtabUI();
   if (page === "qr") renderQrPage();
-  if (page === "facebook") {`n    initFacebookPublisher();`n    void loadFacebookPages();`n  }
+  if (page === "facebook") {
+    initFacebookPublisher();
+    void loadFacebookPages();
+  }
   if (page === "bio") renderBioPage();
   if (page === "team") renderTeamPage();
   if (page === "account") renderAccountPage();
