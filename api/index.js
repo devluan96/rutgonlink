@@ -485,6 +485,8 @@ const appShellRoutes = [
   "/payment/",
   "/stats",
   "/stats/",
+  "/facebook",
+  "/facebook/",
   "/account",
   "/account/",
   "/admin",
@@ -572,6 +574,20 @@ for (const page of publicResourcePages) {
   );
 }
 app.get(appShellRoutes, requireAppShellSession, serveAppShell);
+app.get("/api/facebook/pages", requireAuth, async (_req, res) => {
+  return res.status(501).json({
+    code: "FACEBOOK_OAUTH_NOT_CONFIGURED",
+    message: "Facebook OAuth chưa được cấu hình cho workspace này.",
+    pages: [],
+  });
+});
+
+app.post("/api/facebook/publish", requireAuth, async (_req, res) => {
+  return res.status(501).json({
+    code: "FACEBOOK_PUBLISHER_NOT_CONFIGURED",
+    message: "Facebook Publisher chưa được kết nối với Meta Graph API.",
+  });
+});
 const serveAuthHtml = (templatePath) => (_req, res) => {
   res.set("Cache-Control", "private, max-age=60, must-revalidate");
   res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -619,6 +635,10 @@ app.get(
 app.get(
   ["/privacy", "/privacy/"],
   serveNoIndexPage(path.join(__dirname, "..", "public", "privacy.html")),
+);
+app.get(
+  ["/account/delete", "/account/delete/"],
+  serveNoIndexPage(path.join(__dirname, "..", "public", "account-delete.html")),
 );
 app.get(["/user/login", "/user/login/"], redirectToCanonical("/login"));
 app.get("/user/login/index.html", redirectToCanonical("/login"));
