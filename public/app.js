@@ -5615,6 +5615,15 @@ const facebookPublisherState = {
   history: [],
 };
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function renderFacebookPagePicker() {
   const picker = document.getElementById("facebookPagePicker");
   const hint = document.getElementById("facebookPublisherHint");
@@ -5665,6 +5674,7 @@ async function loadFacebookPages() {
     renderFacebookPagePicker();
     if (status) status.innerHTML = '<span class="facebook-status-dot is-live"></span>Facebook đã kết nối';
   } catch (error) {
+    console.error("[facebook/pages] Failed to load or render pages", error);
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = '<span class="facebook-status-dot is-warning"></span>Chưa kết nối Facebook';
