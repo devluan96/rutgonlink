@@ -20473,6 +20473,9 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-publish-action-card p { min-height: 38px; color: var(--text2); font-size: 12px; line-height: 1.5; }
 .facebook-primary-button { width: 100%; min-height: 46px; border: 0; border-radius: 999px; background: var(--accent-base); color: var(--accent-contrast); font-weight: 800; cursor: pointer; box-shadow: 0 10px 20px color-mix(in srgb, var(--accent-base) 22%, transparent); }
 .facebook-primary-button:hover { transform: translateY(-1px); }
+.facebook-primary-button.is-loading { cursor: wait; opacity: .82; }
+.facebook-primary-button.is-loading::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: facebook-spin .7s linear infinite; }
+@keyframes facebook-spin { to { transform: rotate(360deg); } }
 .facebook-history-card { padding-bottom: 10px; }
 .facebook-history-list { display: grid; gap: 8px; }
 .facebook-history-row { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
