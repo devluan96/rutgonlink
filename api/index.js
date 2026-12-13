@@ -634,7 +634,7 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
         facebook_publisher: { connected_at: new Date().toISOString(), pages },
       },
     });
-    return facebookRedirect(res, { facebook_connected: "1" });
+    return facebookRedirect(res);
   } catch (error) {
     console.error("[facebook/oauth/callback]", error.message);
     return facebookRedirect(res, { facebook_error: error.message || "Không thể kết nối Facebook." });
