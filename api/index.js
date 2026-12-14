@@ -589,7 +589,12 @@ async function graphRequest(pathname, options = {}) {
   const response = await fetch("https://graph.facebook.com/" + FACEBOOK_GRAPH_VERSION + pathname, options);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.error) {
-    throw new Error((payload.error && payload.error.message) || "Facebook API error (" + response.status + ")");
+    const apiError = payload.error || {};
+    const error = new Error(apiError.message || "Facebook API error (" + response.status + ")");
+    error.code = apiError.code || response.status;
+    error.fbtraceId = apiError.fbtrace_id || null;
+    error.retryable = ![10, 190, 200, 368].includes(Number(apiError.code));
+    throw error;
   }
   return payload;
 }
@@ -2169,7 +2174,7 @@ function handleFacebookMediaUpload(req, res, next) {
 app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
   try {
     const connection = getFacebookConnection(req.currentUser);
-    if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Hãy kết nối Facebook trước." });
+    if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Facebook is not connected." });
     const content = String(req.body && req.body.content || "").trim();
     const commentLines = String(req.body && req.body.commentLink || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
@@ -2180,63 +2185,66 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
       const scheduledMs = Date.parse(scheduledAt);
       const minMs = Date.now() + 10 * 60 * 1000;
       const maxMs = Date.now() + 75 * 24 * 60 * 60 * 1000;
-      if (!Number.isFinite(scheduledMs) || scheduledMs < minMs || scheduledMs > maxMs) return res.status(400).json({ message: "Giờ đăng phải nằm trong khoảng 10 phút đến 75 ngày từ hiện tại." });
-      if (commentLinks.length) return res.status(400).json({ message: "Bài hẹn giờ chưa thể bình luận link ngay. Hãy đăng ngay hoặc thêm bình luận sau khi bài đã xuất hiện." });
+      if (!Number.isFinite(scheduledMs) || scheduledMs < minMs || scheduledMs > maxMs) return res.status(400).json({ message: "Scheduled time must be between 10 minutes and 75 days from now." });
+      if (commentLinks.length) return res.status(400).json({ message: "Scheduled posts cannot receive comments immediately." });
       scheduledPublishTime = String(Math.floor(scheduledMs / 1000));
     }
-    if (!content) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
-    if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Hãy chọn ít nhất một Page." });
-    if (commentLines.length !== commentLinks.length) return res.status(400).json({ message: "Mỗi dòng bình luận cần có một URL http:// hoặc https://." });
+    if (!content) return res.status(400).json({ message: "Post content is required." });
+    if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Select at least one Page." });
+    if (commentLines.length !== commentLinks.length) return res.status(400).json({ message: "Each comment line must include an http:// or https:// URL." });
     const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
-    if (selected.length !== pageIds.length) return res.status(400).json({ message: "Danh sách Page không hợp lệ." });
+    if (selected.length !== pageIds.length) return res.status(400).json({ message: "Invalid Page selection." });
     const results = [];
     for (const page of selected) {
-      const pageToken = decryptSensitiveValue(page.access_token);
-      if (!pageToken) throw new Error("Không đọc được token của Page " + page.name + ".");
-      let post;
-      if (req.file) {
-        const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
-        const form = new FormData();
-        form.append("source", mediaBlob, req.file.originalname);
-        const isVideo = req.file.mimetype.startsWith("video/");
-        form.append(isVideo ? "description" : "message", content);
-        form.append("access_token", pageToken);
-        if (isVideo) {
-          const publishParams = getFacebookPublishParameters(scheduledPublishTime);
-          form.append("published", publishParams.published);
-          if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
-          post = await graphRequest("/" + page.id + "/videos", { method: "POST", body: form });
+      let publishedPostId = null;
+      try {
+        const pageToken = decryptSensitiveValue(page.access_token);
+        if (!pageToken) throw new Error("Page token is unavailable for " + page.name + ".");
+        let post;
+        if (req.file) {
+          const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
+          const form = new FormData();
+          form.append("source", mediaBlob, req.file.originalname);
+          const isVideo = req.file.mimetype.startsWith("video/");
+          form.append(isVideo ? "description" : "message", content);
+          form.append("access_token", pageToken);
+          if (isVideo) {
+            const publishParams = getFacebookPublishParameters(scheduledPublishTime);
+            form.append("published", publishParams.published);
+            if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
+            post = await graphRequest("/" + page.id + "/videos", { method: "POST", body: form });
+          } else {
+            form.append("published", "false");
+            const photo = await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
+            if (!photo.id) throw new Error("Facebook did not return a photo id.");
+            const feedParams = getFacebookAttachedMediaParameters(photo.id, content, pageToken, scheduledPublishTime);
+            post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
+          }
         } else {
-          // Upload the photo as unpublished media, then create the actual Page Feed story.
-          form.append("published", "false");
-          const photo = await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
-          if (!photo.id) throw new Error("Facebook không trả về photo_id sau khi tải ảnh lên.");
-          const feedParams = getFacebookAttachedMediaParameters(photo.id, content, pageToken, scheduledPublishTime);
+          const feedParams = { message: content, access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime) };
           post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
         }
-      } else {
-        const feedParams = { message: content, access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime) };
-        post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
-      }
-      const publishedPostId = resolveFacebookPublishedPostId(post);
-      let publishedPost = null;
-      if (publishedPostId && !scheduledPublishTime) {
-        publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
-        if (publishedPost.is_published !== true || publishedPost.is_hidden === true) {
-          throw new Error("Facebook chưa đưa bài của Page vào Feed công khai.");
+        publishedPostId = resolveFacebookPublishedPostId(post);
+        let publishedPost = null;
+        if (publishedPostId && !scheduledPublishTime) {
+          publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
+          if (publishedPost.is_published !== true || publishedPost.is_hidden === true) throw new Error("Facebook did not expose this post in the public Page feed.");
         }
-      }
-      if (commentLinks.length && publishedPostId) {
-        for (const commentText of commentLines) {
-          await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentText, access_token: pageToken }) });
+        if (commentLinks.length && publishedPostId) {
+          for (const commentText of commentLines) await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentText, access_token: pageToken }) });
         }
+        results.push({ ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null, commentCount: commentLines.length });
+      } catch (error) {
+        results.push({ ok: false, pageId: page.id, pageName: page.name, postId: publishedPostId, error: error.message || "Facebook could not process this Page.", code: error.code || null, fbtraceId: error.fbtraceId || null, retryable: error.retryable !== false && !publishedPostId });
       }
-      results.push({ pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null });
     }
-    return res.json({ message: scheduledPublishTime ? "Da len lich tren " + results.length + " Page." : "Da dang len " + results.length + " Page.", scheduledAt: scheduledAt || null, results });
+    const succeeded = results.filter((result) => result.ok).length;
+    const failed = results.filter((result) => !result.ok).length;
+    const message = scheduledPublishTime ? "Scheduled for " + succeeded + "/" + selected.length + " Pages." : "Published successfully on " + succeeded + "/" + selected.length + " Pages.";
+    return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed });
   } catch (error) {
     console.error("[facebook/publish]", error.message);
-    return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Không thể đăng lên Facebook." });
+    return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Could not publish to Facebook." });
   }
 });
 const videoUploadMw = multer({
