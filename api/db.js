@@ -764,43 +764,6 @@ async function init() {
       return data || null;
     },
 
-    async listFacebookScheduledCommentsForUser(userId, limit = 100) {
-      const safeUserId = Number(userId);
-      if (!Number.isInteger(safeUserId) || safeUserId <= 0) return [];
-      const { data, error } = await sb
-        .from('facebook_scheduled_comments')
-        .select('id,page_id,page_name,post_id,comment_text,scheduled_for,status,attempts,last_error,posted_comment_id,created_at,processing_started_at,posted_at')
-        .eq('user_id', safeUserId)
-        .order('scheduled_for', { ascending: true })
-        .limit(Math.min(Math.max(Number(limit) || 1, 1), 200));
-      if (isMissingRelationError(error, 'facebook_scheduled_comments')) return [];
-      check(error, 'facebook_scheduled_comments_user');
-      return data || [];
-    },
-
-    async retryFacebookScheduledComment(id, userId) {
-      const safeId = Number(id);
-      const safeUserId = Number(userId);
-      if (!Number.isInteger(safeId) || safeId <= 0 || !Number.isInteger(safeUserId) || safeUserId <= 0) return null;
-      const { data, error } = await sb
-        .from('facebook_scheduled_comments')
-        .update({
-          status: 'pending',
-          attempts: 0,
-          last_error: null,
-          processing_started_at: null,
-          posted_comment_id: null,
-          posted_at: null,
-        })
-        .eq('id', safeId)
-        .eq('user_id', safeUserId)
-        .in('status', ['failed', 'processing'])
-        .select()
-        .maybeSingle();
-      check(error, 'facebook_scheduled_comment_retry');
-      return data || null;
-    },
-
     async updateFacebookScheduledComment(id, fields = {}) {
       const safeId = Number(id);
       if (!Number.isInteger(safeId) || safeId <= 0) return null;

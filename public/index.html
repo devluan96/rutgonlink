@@ -262,7 +262,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261214-facebook-publisher-v53" />
+    <link rel="stylesheet" href="/app.css?v=20261214-facebook-publisher-v52" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -1519,11 +1519,6 @@
                 </div>
                 <div class="facebook-connection-status" id="facebookConnectionStatus"><span class="facebook-status-dot"></span>Chưa kết nối Facebook</div>
               </header>
-              <div id="facebookTokenWarning" class="facebook-token-warning" hidden role="status">
-                <strong>Cần kết nối lại Facebook</strong>
-                <span id="facebookTokenWarningText">Một hoặc nhiều Page không còn quyền truy cập.</span>
-                <button type="button" class="facebook-text-button" onclick="connectFacebookPages()">Kết nối lại</button>
-              </div>
               <nav class="facebook-publisher-tabs" aria-label="Facebook Publisher tabs">
                 <button type="button" class="facebook-publisher-tab is-active" data-facebook-tab="compose" onclick="switchFacebookPublisherTab('compose')">Soạn bài</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="schedule" onclick="switchFacebookPublisherTab('schedule')">Lịch đăng</button>
@@ -1588,8 +1583,6 @@ https://link-2.com"></textarea>
                 <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Lịch đăng bài</h2></div><button type="button" class="facebook-text-button" onclick="openFacebookScheduleComposer()">Tạo lịch đăng</button></div>
                 <p class="facebook-help">Tạo lịch đăng bằng cách mở trình soạn bài, chọn Page, chọn ảnh/video và đặt giờ đăng.</p>
                 <div id="facebookScheduleList" class="facebook-history-list"><div class="facebook-history-empty">Chưa có lịch đăng trong phiên này.</div></div>
-                <div class="facebook-worker-head"><strong>Trạng thái bình luận tự động</strong><button type="button" class="facebook-text-button" onclick="loadFacebookScheduledComments()">Tải lại</button></div>
-                <div id="facebookScheduledCommentsList" class="facebook-history-list"><div class="facebook-history-empty">Đang tải trạng thái worker...</div></div>
               </section>
               <section id="facebookPostsPanel" class="facebook-publisher-card facebook-history-card" hidden>
                 <div class="facebook-card-head"><div><span class="facebook-step">05</span><h2>Bài đã đăng</h2></div><button type="button" class="facebook-text-button" onclick="loadFacebookPosts()">Tải lại</button></div>
@@ -3531,7 +3524,7 @@ https://link-2.com"></textarea>
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261214-facebook-publisher-v54"></script>
+    <script src="/app.js?v=20261214-facebook-publisher-v53"></script>
   </body>
 </html>
 

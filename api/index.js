@@ -768,49 +768,6 @@ app.get("/api/facebook/pages", requireFacebookPublisher, async (req, res) => {
     pages: (connection && connection.pages || []).map(({ id, name, category, tasks }) => ({ id, name, category, tasks })),
   });
 });
-app.get("/api/facebook/token-status", requireFacebookPublisher, async (req, res) => {
-  const connection = getFacebookConnection(req.currentUser);
-  if (!connection) return res.json({ connected: false, pages: [] });
-  const pages = await mapWithConcurrency(connection.pages, 4, async (page) => {
-    try {
-      const payload = await graphRequest("/" + encodeURIComponent(page.id) + "?fields=id,name&access_token=" + encodeURIComponent(getFacebookPageToken(page)));
-      return { id: page.id, name: page.name, status: "valid", facebookName: payload.name || page.name };
-    } catch (error) {
-      return {
-        id: page.id,
-        name: page.name,
-        status: "invalid",
-        error: error.message || "Facebook Page token is invalid.",
-        code: error.code || null,
-      };
-    }
-  });
-  return res.json({ connected: true, pages });
-});
-
-app.get("/api/facebook/scheduled-comments", requireFacebookPublisher, async (req, res) => {
-  try {
-    const database = await getDb();
-    const comments = await database.listFacebookScheduledCommentsForUser(req.currentUser.id, req.query.limit);
-    return res.json({ comments });
-  } catch (error) {
-    console.error("[facebook/scheduled-comments]", error.message);
-    return res.status(500).json({ message: error.message || "Could not load scheduled comments." });
-  }
-});
-
-app.post("/api/facebook/scheduled-comments/:id/retry", requireFacebookPublisher, async (req, res) => {
-  try {
-    const database = await getDb();
-    const comment = await database.retryFacebookScheduledComment(req.params.id, req.currentUser.id);
-    if (!comment) return res.status(404).json({ message: "Comment job is not retryable or was not found." });
-    return res.json({ comment });
-  } catch (error) {
-    console.error("[facebook/scheduled-comments/retry]", error.message);
-    return res.status(500).json({ message: error.message || "Could not retry scheduled comment." });
-  }
-});
-
 function getFacebookPageForUser(user, pageId) {
   const connection = getFacebookConnection(user);
   if (!connection) return { connection: null, page: null };
