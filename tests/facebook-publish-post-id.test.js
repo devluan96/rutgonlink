@@ -52,3 +52,34 @@ test("Facebook post insights parser returns media views and null when unavailabl
   assert.equal(__testUtils.extractFacebookPostMediaViews({ data: [] }), null);
   assert.equal(__testUtils.extractFacebookPostMediaViews({ error: { message: "not available" } }), null);
 });
+
+
+test("Scheduled Facebook comments are queued once per published Page post", () => {
+  const rows = __testUtils.buildFacebookScheduledCommentRows({
+    userId: 7,
+    scheduledFor: "2026-12-14T11:00:00.000Z",
+    commentLines: ["https://example.com/a", "https://example.com/b"],
+    results: [
+      { ok: true, pageId: "page-1", pageName: "Page One", postId: "page-1_post-1" },
+      { ok: false, pageId: "page-2", pageName: "Page Two", postId: null },
+    ],
+  });
+  assert.deepEqual(rows, [
+    {
+      user_id: 7,
+      page_id: "page-1",
+      page_name: "Page One",
+      post_id: "page-1_post-1",
+      comment_text: "https://example.com/a",
+      scheduled_for: "2026-12-14T11:00:00.000Z",
+    },
+    {
+      user_id: 7,
+      page_id: "page-1",
+      page_name: "Page One",
+      post_id: "page-1_post-1",
+      comment_text: "https://example.com/b",
+      scheduled_for: "2026-12-14T11:00:00.000Z",
+    },
+  ]);
+});
