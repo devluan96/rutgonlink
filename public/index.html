@@ -1524,6 +1524,15 @@
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="schedule" onclick="switchFacebookPublisherTab('schedule')">Lịch đăng</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="posts" onclick="switchFacebookPublisherTab('posts')">Bài đã đăng</button>
               </nav>
+              <section class="facebook-publisher-summary" aria-label="Tổng quan chiến dịch">
+                <div class="facebook-summary-intro"><span class="facebook-summary-eyebrow">LIVE CONTROL ROOM</span><strong>Phát hành đến đúng Page, theo dõi ngay sau khi gửi</strong><span>Kiểm tra trạng thái từng Page và mở nhanh bài đã đăng.</span></div>
+                <div class="facebook-summary-metrics">
+                  <div class="facebook-summary-metric"><span>Page đã chọn</span><strong id="facebookSummaryPages">0/0</strong></div>
+                  <div class="facebook-summary-metric"><span>Bình luận</span><strong id="facebookSummaryComments">0</strong></div>
+                  <div class="facebook-summary-metric"><span>Media</span><strong id="facebookSummaryMedia">Chưa có</strong></div>
+                  <div class="facebook-summary-metric is-status"><span>Trạng thái</span><strong id="facebookSummaryStatus">Sẵn sàng</strong></div>
+                </div>
+              </section>
               <section id="facebookComposePanel" class="facebook-publisher-grid" aria-label="Facebook Publisher">
                 <div class="facebook-publisher-main">
                   <div class="facebook-publisher-card">
@@ -1559,6 +1568,14 @@ https://link-2.com"></textarea>
                     <p id="facebookPublisherHint">Kết nối Facebook và chọn ít nhất một Page để bắt đầu.</p>
                     <button type="button" class="facebook-primary-button" id="facebookPublishButton" onclick="submitFacebookPublisher()">Đăng lên Page đã chọn</button>
                   </div>
+                <section id="facebookCampaignHistoryPanel" class="facebook-publisher-card facebook-live-log-card">
+                <div class="facebook-card-head">
+                  <div><span class="facebook-step">04</span><h2>Nhật ký phát hành</h2></div>
+                  <span class="facebook-live-badge"><span class="facebook-live-pulse"></span>LIVE</span>
+                </div>
+                <div class="facebook-log-toolbar"><span id="facebookLogSummary" aria-live="polite">Chưa có hoạt động trong phiên này.</span><button type="button" class="facebook-text-button" onclick="clearFacebookHistory()">Xóa log</button></div>
+                <div id="facebookPublisherHistory" class="facebook-live-log" role="log" aria-live="polite" aria-relevant="additions text"><div class="facebook-history-empty"><strong>Nhật ký sẽ xuất hiện tại đây</strong><span>Sau khi phát hành, bạn sẽ thấy Page nào thành công, Page nào lỗi và link bài đăng.</span></div></div>
+              </section>
                 </aside>
               </section>
               <section id="facebookSchedulePanel" class="facebook-publisher-card facebook-schedule-panel" hidden>
@@ -1571,10 +1588,7 @@ https://link-2.com"></textarea>
                 <div class="facebook-posts-toolbar"><label class="facebook-field-label" for="facebookPostsPageSelect">Page</label><select id="facebookPostsPageSelect" class="facebook-input" onchange="loadFacebookPosts()"></select></div>
                 <div id="facebookPostsList" class="facebook-history-list"><div class="facebook-history-empty">Chọn tab để tải bài đăng.</div></div>
                 <div id="facebookPostsPagination" class="facebook-posts-pagination" aria-label="Phân trang bài đã đăng"></div>              </section>
-              <section id="facebookCampaignHistoryPanel" class="facebook-publisher-card facebook-history-card">
-                <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Lịch sử chiến dịch</h2></div><span class="facebook-card-note">Theo dõi từng Page</span></div>
-                <div id="facebookPublisherHistory" class="facebook-history-list"><div class="facebook-history-empty">Chưa có chiến dịch nào được chạy.</div></div>
-              </section>
+
             </div>
           </div>
           <!-- QR -->
@@ -1778,7 +1792,8 @@ https://link-2.com"></textarea>
                 <strong id="teamWorkspaceName">BocLink</strong>
                 <p id="teamWorkspaceStatus">Owner, editor và analyst cùng làm việc trong một luồng.</p>
                 <div class="team-owner-line"><span aria-hidden="true"></span><small id="teamOwnerLabel">Owner</small></div>
-              </aside>
+
+                </aside>
             </header>
 
             <section class="team-metric-strip" aria-label="Tổng quan workspace">
@@ -3143,6 +3158,30 @@ https://link-2.com"></textarea>
       </div>
     </div>
 
+    <div class="modal-backdrop hidden" id="facebookPostEditModal" onclick="if (event.target === this) closeFacebookPostEditModal();">
+      <div class="modal facebook-post-edit-modal" role="dialog" aria-modal="true" aria-labelledby="facebookPostEditTitle">
+        <div class="modal-head">
+          <div><h3 id="facebookPostEditTitle">S&#x1eed;a b&#x00e0;i &#x0111;&#x0103;ng</h3><p class="facebook-modal-page-label" id="facebookPostEditPage">Facebook Page</p></div>
+          <button class="modal-close" type="button" aria-label="&#x0110;&#x00f3;ng" onclick="closeFacebookPostEditModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <label class="facebook-field-label" for="facebookPostEditMessage">N&#x1ed9;i dung b&#x00e0;i &#x0111;&#x0103;ng</label>
+          <textarea id="facebookPostEditMessage" class="facebook-textarea facebook-post-edit-textarea" maxlength="63206"></textarea>
+          <div class="facebook-edit-media-grid">
+            <div id="facebookPostEditMediaPreview" class="facebook-post-edit-media-preview" aria-live="polite"></div>
+            <div class="facebook-edit-media-upload">
+              <label class="facebook-field-label" for="facebookPostEditMedia">Thay &#x1ea3;nh ho&#x1eb7;c video <span class="facebook-field-hint">(t&#x00f9;y ch&#x1ecdn)</span></label>
+              <input id="facebookPostEditMedia" class="facebook-input" type="file" accept="image/*,video/mp4,video/quicktime,video/webm" onchange="previewFacebookPostEditMedia(this.files?.[0])">
+              <p class="facebook-help">Ch&#x1ecdn t&#x1ec7;p m&#x1edbi n&#x1ebfu mu&#x1ed1;n thay media.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" type="button" onclick="closeFacebookPostEditModal()">H&#x1ee7;y</button>
+          <button class="btn-save" type="button" id="facebookPostEditSave" onclick="saveFacebookPostEdit()">L&#x01b0;u thay &#x0111;&#x1ed5;i</button>
+        </div>
+      </div>
+    </div>
     <div
       class="modal-backdrop hidden"
       id="teamTemplateModal"

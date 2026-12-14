@@ -706,21 +706,35 @@ app.get("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   }
 });
 
-app.post("/api/facebook/posts/update", requireFacebookPublisher, async (req, res) => {
+app.post("/api/facebook/posts/update", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId);
     const postId = String(req.body?.postId || "").trim();
     const message = String(req.body?.message || "").trim();
-    if (!page || !postId) return res.status(400).json({ message: "Thiếu Page hoặc bài đăng cần sửa." });
-    if (!message) return res.status(400).json({ message: "Nội dung bài đăng không được để trống." });
-    await graphRequest("/" + encodeURIComponent(postId), { method: "POST", body: new URLSearchParams({ message, access_token: getFacebookPageToken(page) }) });
-    return res.json({ message: "Đã cập nhật bài đăng.", pageId: page.id, postId });
+    if (!page || !postId) return res.status(400).json({ message: "Missing Page or post." });
+    if (!message) return res.status(400).json({ message: "Post content cannot be empty." });
+    const pageToken = getFacebookPageToken(page);
+    const params = { message, access_token: pageToken };
+    if (req.file) {
+      const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
+      const form = new FormData();
+      form.append("source", mediaBlob, req.file.originalname);
+      form.append("published", "false");
+      form.append(req.file.mimetype.startsWith("video/") ? "description" : "message", message);
+      form.append("access_token", pageToken);
+      const uploaded = req.file.mimetype.startsWith("video/")
+        ? await graphRequest("/" + page.id + "/videos", { method: "POST", body: form })
+        : await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
+      if (!uploaded.id) throw new Error("Facebook did not return a media id.");
+      params["attached_media[0]"] = JSON.stringify({ media_fbid: uploaded.id });
+    }
+    await graphRequest("/" + encodeURIComponent(postId), { method: "POST", body: new URLSearchParams(params) });
+    return res.json({ message: "Post updated.", pageId: page.id, postId, mediaUpdated: Boolean(req.file) });
   } catch (error) {
     console.error("[facebook/posts/update]", error.message);
-    return res.status(502).json({ message: error.message || "Không sửa được bài đăng Facebook." });
+    return res.status(502).json({ message: error.message || "Could not update Facebook post." });
   }
 });
-
 app.delete("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId || req.query.pageId);
@@ -2213,8 +2227,8 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         }
       }
       if (commentLinks.length && publishedPostId) {
-        for (const commentLink of commentLinks) {
-          await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentLink, access_token: pageToken }) });
+        for (const commentText of commentLines) {
+          await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentText, access_token: pageToken }) });
         }
       }
       results.push({ pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null });
