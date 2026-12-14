@@ -5626,6 +5626,60 @@ function escapeHtml(value) {
     .replace(/'/g, "&#039;");
 }
 
+function renderFacebookPublisherSummary(statusOverride = "") {
+  const pageInputs = [...document.querySelectorAll("#facebookPagePicker input[type=\"checkbox\"]")];
+  const selected = pageInputs.filter((input) => input.checked).length;
+  const total = pageInputs.length;
+  const comments = String(document.getElementById("facebookCommentLink")?.value || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).length;
+  const mediaFile = document.getElementById("facebookMediaInput")?.files?.[0];
+  const pagesEl = document.getElementById("facebookSummaryPages");
+  const commentsEl = document.getElementById("facebookSummaryComments");
+  const mediaEl = document.getElementById("facebookSummaryMedia");
+  const statusEl = document.getElementById("facebookSummaryStatus");
+  if (pagesEl) pagesEl.textContent = total ? selected + "/" + total : "0/0";
+  if (commentsEl) commentsEl.textContent = String(comments);
+  if (mediaEl) mediaEl.textContent = mediaFile ? mediaFile.name : "No media";
+  if (statusEl) statusEl.textContent = statusOverride || (facebookPublisherState.connected ? (selected ? "Ready" : "Select a Page") : "Connect Facebook");
+}
+
+function renderFacebookHistoryLog() {
+  const history = document.getElementById("facebookPublisherHistory");
+  const summary = document.getElementById("facebookLogSummary");
+  if (!history) return;
+  const entries = Array.isArray(facebookPublisherState.history) ? facebookPublisherState.history : [];
+  if (!entries.length) {
+    if (summary) summary.textContent = "No activity in this session.";
+    history.innerHTML = "<div class=\"facebook-history-empty\"><strong>Publishing activity will appear here</strong><span>After publishing, you can see which Pages succeeded, which failed, and open each post.</span></div>";
+    return;
+  }
+  const successCount = entries.reduce((count, entry) => count + (entry.status === "success" ? (entry.results || []).filter((result) => result.ok !== false && result.isPublished !== false).length : 0), 0);
+  const failedCount = entries.reduce((count, entry) => count + (entry.status === "failed" ? 1 : (entry.results || []).filter((result) => result.ok === false || result.isPublished === false).length), 0);
+  if (summary) summary.textContent = successCount + " Page succeeded" + (failedCount ? ", " + failedCount + " failed" : "") + " - " + entries.length + " campaign(s)";
+  history.innerHTML = entries.map((entry, entryIndex) => {
+    const isSuccess = entry.status === "success";
+    const results = Array.isArray(entry.results) ? entry.results : [];
+    const resultMarkup = results.map((result) => {
+      const ok = result.ok !== false && result.isPublished !== false;
+      const label = ok ? "Published successfully" : "Publishing failed";
+      const detail = ok ? (result.postId ? "Post ID: " + result.postId : "Facebook accepted the post") : (result.error || entry.detail || "Unknown error");
+      const link = ok && result.permalinkUrl ? "<a href=\"" + esc(result.permalinkUrl) + "\" target=\"_blank\" rel=\"noopener\">Open post <span aria-hidden=\"true\">&#8599;</span></a>" : "";
+      return "<div class=\"facebook-log-result\"><div class=\"facebook-log-result-copy\"><strong>" + esc(result.pageName || result.pageId || "Facebook Page") + "</strong><span class=\"" + (ok ? "" : "is-error") + "\">" + esc(detail) + "</span></div><span class=\"facebook-log-result-status " + (ok ? "is-success" : "is-pending") + "\">" + label + "</span><div class=\"facebook-log-result-actions\">" + link + "</div></div>";
+    }).join("");
+    return "<article class=\"facebook-log-entry " + (isSuccess ? "is-success" : "is-failed") + "\"><div class=\"facebook-log-entry-head\"><div class=\"facebook-log-entry-title\"><strong>" + esc(entry.label || (isSuccess ? "Facebook publishing" : "Campaign failed")) + "</strong><small>" + esc(entry.time || "") + "</small></div><span>" + esc(entry.detail || "") + "</span><div class=\"facebook-log-result-actions\">" + (results.length ? "<button type=\"button\" data-facebook-delete-campaign=\"" + entryIndex + "\">Delete on all Pages</button>" : "") + "</div></div>" + (resultMarkup ? "<div class=\"facebook-live-log-results\">" + resultMarkup + "</div>" : "") + "</article>";
+  }).join("");
+  history.onclick = (event) => {
+    const button = event.target.closest("[data-facebook-delete-campaign]");
+    if (!button) return;
+    void deleteFacebookCampaign(Number(button.dataset.facebookDeleteCampaign));
+  };
+}
+
+function clearFacebookHistory() {
+  facebookPublisherState.history = [];
+  renderFacebookHistoryLog();
+  renderFacebookPublisherSummary("Ready");
+}
+
 function switchFacebookPublisherTab(tab) {
   const activeTab = tab === "posts" ? "posts" : tab === "schedule" ? "schedule" : "compose";
   document.querySelectorAll("[data-facebook-tab]").forEach((button) => {
@@ -5708,6 +5762,7 @@ function renderFacebookPosts(posts, page) {
         ${post.permalink_url ? `<a href="${escapeHtml(post.permalink_url)}" target="_blank" rel="noopener noreferrer">Mở</a>` : ""}
         <button type="button" data-facebook-post-action="edit">Sửa</button>
         <button type="button" data-facebook-post-action="delete">Xóa</button>
+        ${facebookPublisherState.pages.length > 1 ? `<button type="button" data-facebook-post-action="delete-all">X&#x00f3;a tr&#x00ean m&#x1ecdi Page</button>` : ""}
       </div>
     </article>`;
   }).join("");
@@ -5717,7 +5772,8 @@ function renderFacebookPosts(posts, page) {
     if (!button || !row) return;
     const post = posts.find((item) => String(item.id) === row.dataset.facebookPostId);
     if (!post) return;
-    if (button.dataset.facebookPostAction === "edit") void editFacebookPost(page.id, post.id, post.message || "");
+    if (button.dataset.facebookPostAction === "edit") void openFacebookPostEditModal(page.id, post.id, post.message || "", page.name, post);
+    else if (button.dataset.facebookPostAction === "delete-all") void deleteFacebookPostAcrossPages(post, page);
     else void deleteFacebookPost(page.id, post.id);
   };
   renderFacebookPostsPagination();
@@ -5749,32 +5805,117 @@ async function loadFacebookPosts(cursor = {}) {
     if (mount) mount.innerHTML = "";
   }
 }
-async function editFacebookPost(pageId, postId, currentMessage) {
-  const message = window.prompt("Nội dung mới của bài đăng:", currentMessage);
-  if (message === null || !message.trim()) return;
-  const response = await fetch("/api/facebook/posts/update", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ pageId, postId, message: message.trim() }),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) return toast(payload.message || "Không sửa được bài đăng.", "error");
-  toast("Đã sửa bài đăng.", "success");
-  void loadFacebookPosts();
+let facebookPostEditState = null;
+
+function facebookPostMediaInfo(post) {
+  const attachments = Array.isArray(post?.attachments?.data) ? post.attachments.data : Array.isArray(post?.attachments) ? post.attachments : [];
+  const attachment = attachments[0] || {};
+  const media = attachment.media || {};
+  const url = media.source || media.image?.src || attachment.picture || attachment.thumbnail_url || attachment.url || "";
+  const kind = String(attachment.media_type || attachment.type || "").toLowerCase().includes("video") || Boolean(media.source) ? "video" : "image";
+  return { url, kind };
+}
+
+function previewFacebookPostEditMedia(file) {
+  const preview = document.getElementById("facebookPostEditMediaPreview");
+  if (!preview) return;
+  if (!file) { preview.innerHTML = ""; return; }
+  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+    preview.textContent = "\u0110\u1ecbnh d\u1ea1ng media kh\u00f4ng \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3.";
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  preview.innerHTML = file.type.startsWith("video/")
+    ? "<video controls muted playsinline src=\"" + escapeHtml(url) + "\"></video><span>" + escapeHtml(file.name) + "</span>"
+    : "<img src=\"" + escapeHtml(url) + "\" alt=\"Xem tr\u01b0\u1edbc media\"><span>" + escapeHtml(file.name) + "</span>";
+}
+
+function openFacebookPostEditModal(pageId, postId, currentMessage, pageName = "Facebook Page", post = null) {
+  const modal = document.getElementById("facebookPostEditModal");
+  const textarea = document.getElementById("facebookPostEditMessage");
+  const pageLabel = document.getElementById("facebookPostEditPage");
+  const mediaInput = document.getElementById("facebookPostEditMedia");
+  const mediaPreview = document.getElementById("facebookPostEditMediaPreview");
+  if (!modal || !textarea) return;
+  facebookPostEditState = { pageId, postId, post };
+  textarea.value = currentMessage || "";
+  if (mediaInput) mediaInput.value = "";
+  if (mediaPreview) {
+    const media = facebookPostMediaInfo(post);
+    mediaPreview.innerHTML = media.url ? ("<div class=\"facebook-current-media-label\">Media hi&#x1ec7;n t&#x1ea1;i</div>" + (media.kind === "video" ? "<video controls muted playsinline src=\"" + escapeHtml(media.url) + "\"></video>" : "<img src=\"" + escapeHtml(media.url) + "\" alt=\"Media hi&#x1ec7;n t&#x1ea1;i c&#x1ee7;a b&#x00e0;i &#x0111;&#x0103;ng\">") + "<span>Ch&#x1ecdn t&#x1ec7;p b&#x00ean d&#x01b0;&#x1edb;i n&#x1ebfu mu&#x1ed1;n thay media</span>") : "<div class=\"facebook-current-media-empty\">B&#x00e0;i &#x0111;&#x0103;ng n&#x00e0;y ch&#x01b0;a c&#x00f3; media xem tr&#x01b0;&#x1edb;c.</div>";
+  }
+  if (pageLabel) pageLabel.textContent = pageName || "Facebook Page";
+  modal.classList.remove("hidden");
+  window.setTimeout(() => { textarea.focus(); textarea.setSelectionRange(textarea.value.length, textarea.value.length); }, 0);
+}
+
+function closeFacebookPostEditModal() {
+  document.getElementById("facebookPostEditModal")?.classList.add("hidden");
+  facebookPostEditState = null;
+}
+
+async function saveFacebookPostEdit() {
+  const state = facebookPostEditState;
+  const textarea = document.getElementById("facebookPostEditMessage");
+  const mediaInput = document.getElementById("facebookPostEditMedia");
+  const saveButton = document.getElementById("facebookPostEditSave");
+  const message = String(textarea?.value || "").trim();
+  if (!state || !message) return toast("N\u1ed9i dung b\u00e0i \u0111\u0103ng kh\u00f4ng \u0111\u01b0\u1ee3c \u0111\u1ec3 tr\u1ed1ng.", "error");
+  const file = mediaInput?.files?.[0];
+  if (file && file.size > 4 * 1024 * 1024) return toast("\u1ea2nh/video t\u1ed1i \u0111a 4 MB.", "error");
+  if (saveButton) { saveButton.disabled = true; saveButton.textContent = "\u0110ang l\u01b0u..."; }
+  try {
+    const form = new FormData();
+    form.append("pageId", state.pageId);
+    form.append("postId", state.postId);
+    form.append("message", message);
+    if (file) form.append("media", file);
+    const response = await fetch("/api/facebook/posts/update", { method: "POST", body: form, credentials: "same-origin" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Kh\u00f4ng s\u1eeda \u0111\u01b0\u1ee3c b\u00e0i \u0111\u0103ng.");
+    closeFacebookPostEditModal();
+    toast(file ? "\u0110\u00e3 c\u1eadp nh\u1eadt b\u00e0i v\u00e0 media." : "\u0110\u00e3 c\u1eadp nh\u1eadt b\u00e0i \u0111\u0103ng.", "success");
+    void loadFacebookPosts();
+  } catch (error) {
+    toast(error.message || "Kh\u00f4ng s\u1eeda \u0111\u01b0\u1ee3c b\u00e0i \u0111\u0103ng.", "error");
+  } finally {
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "L\u01b0u thay \u0111\u1ed5i"; }
+  }
 }
 
 async function deleteFacebookPost(pageId, postId) {
-  if (!window.confirm("Bạn chắc chắn muốn xóa bài đăng này trên Page?")) return;
-  const response = await fetch("/api/facebook/posts", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ pageId, postId }),
-  });
+  const confirmed = await showConfirmDialog({ title: "X\u00f3a b\u00e0i \u0111\u0103ng", message: "B\u1ea1n c\u00f3 ch\u1eafc mu\u1ed1n x\u00f3a b\u00e0i \u0111\u0103ng n\u00e0y tr\u00ean Page hi\u1ec7n t\u1ea1i?", note: "Thao t\u00e1c x\u00f3a tr\u00ean Facebook kh\u00f4ng th\u1ec3 ho\u00e0n t\u00e1c.", confirmLabel: "X\u00f3a b\u00e0i", tone: "danger" });
+  if (!confirmed) return;
+  const response = await fetch("/api/facebook/posts", { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ pageId, postId }) });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) return toast(payload.message || "Không xóa được bài đăng.", "error");
-  toast("Đã xóa bài đăng.", "success");
+  if (!response.ok) return toast(payload.message || "Kh\u00f4ng x\u00f3a \u0111\u01b0\u1ee3c b\u00e0i \u0111\u0103ng.", "error");
+  toast("\u0110\u00e3 x\u00f3a b\u00e0i \u0111\u0103ng.", "success");
+  void loadFacebookPosts();
+}
+
+async function deleteFacebookPostAcrossPages(post, currentPage) {
+  const confirmed = await showConfirmDialog({ title: "X\u00f3a b\u00e0i tr\u00ean m\u1ecdi Page", message: "T\u00ecm v\u00e0 x\u00f3a b\u00e0i c\u00f3 c\u00f9ng n\u1ed9i dung tr\u00ean t\u1ea5t c\u1ea3 Page \u0111\u00e3 k\u1ebft n\u1ed1i?", note: "BocLink s\u1ebd \u0111\u1ed1i chi\u1ebfu n\u1ed9i dung tr\u00ean t\u1eebng Page r\u1ed3i x\u00f3a c\u00e1c b\u00e0i kh\u1edbp. Thao t\u00e1c n\u00e0y kh\u00f4ng th\u1ec3 ho\u00e0n t\u00e1c.", confirmLabel: "X\u00f3a tr\u00ean m\u1ecdi Page", tone: "danger" });
+  if (!confirmed) return;
+  const items = [{ pageId: currentPage.id, postId: post.id }];
+  const message = String(post.message || "").trim();
+  if (message) {
+    const otherPages = facebookPublisherState.pages.filter((page) => String(page.id) !== String(currentPage.id));
+    const matches = await Promise.all(otherPages.map(async (page) => {
+      try {
+        const response = await fetch("/api/facebook/posts?pageId=" + encodeURIComponent(page.id) + "&limit=100", { credentials: "same-origin" });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) return null;
+        const match = (payload.posts || []).find((candidate) => String(candidate.message || "").trim() === message);
+        return match ? { pageId: page.id, postId: match.id } : null;
+      } catch (_) { return null; }
+    }));
+    items.push(...matches.filter(Boolean));
+  }
+  const response = await fetch("/api/facebook/posts/delete-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return toast(payload.message || "Khong xoa duoc bai tren cac Page.", "error");
+  const deleted = (payload.results || []).filter((result) => result.ok).length;
+  toast("Da xoa bai tren " + deleted + " Page.", "success");
   void loadFacebookPosts();
 }
 function renderFacebookPagePicker() {
@@ -5805,6 +5946,7 @@ function syncFacebookPublisherSelection() {
     selectAll.checked = total > 0 && selected === total;
     selectAll.indeterminate = selected > 0 && selected < total;
   }
+  renderFacebookPublisherSummary();
   if (hint) hint.textContent = selected ? `${selected} Page sẽ nhận chiến dịch này.` : "Chọn ít nhất một Page để bắt đầu.";
 }
 
@@ -5832,6 +5974,7 @@ async function loadFacebookPages() {
     }
     renderFacebookPagePicker();
     renderFacebookPostsPageOptions();
+    renderFacebookPublisherSummary();
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = isConnected
@@ -5873,6 +6016,7 @@ function previewFacebookMedia(file) {
   preview.innerHTML = file.type.startsWith("video/")
     ? `<video src="${mediaUrl}" controls muted playsinline></video><span>${escapeHtml(file.name)}</span>`
     : `<img src="${mediaUrl}" alt="Xem trước media"><span>${escapeHtml(file.name)}</span>`;
+  renderFacebookPublisherSummary();
 }
 
 function renderFacebookScheduleList() {
@@ -5893,21 +6037,7 @@ function renderFacebookScheduleList() {
 
 function appendFacebookHistory(item) {
   facebookPublisherState.history.unshift(item);
-  const history = document.getElementById("facebookPublisherHistory");
-  if (history) {
-    history.innerHTML = facebookPublisherState.history.map((entry, index) => `
-      <div class="facebook-history-row">
-        <span class="facebook-history-status is-${entry.status}"></span>
-        <span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.detail)}</small></span>
-        <time>${escapeHtml(entry.time)}</time>
-        ${entry.results?.length ? `<button type="button" data-facebook-delete-campaign="${index}">Xóa trên các Page</button>` : ""}
-      </div>`).join("");
-    history.onclick = (event) => {
-      const button = event.target.closest("[data-facebook-delete-campaign]");
-      if (!button) return;
-      void deleteFacebookCampaign(Number(button.dataset.facebookDeleteCampaign));
-    };
-  }
+  renderFacebookHistoryLog();
   renderFacebookScheduleList();
 }
 async function deleteFacebookCampaign(index) {
@@ -5918,6 +6048,8 @@ async function deleteFacebookCampaign(index) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) return toast(payload.message || "Không xóa được chiến dịch.", "error");
   toast(payload.message || "Đã xóa chiến dịch.", "success");
+  facebookPublisherState.history.splice(index, 1);
+  renderFacebookHistoryLog();
 }
 
 function setFacebookPublishBusy(isBusy) {
@@ -5948,7 +6080,7 @@ async function submitFacebookPublisher() {
   if (commentLines.length !== commentLinks.length) return toast("Mỗi dòng bình luận cần có một URL http:// hoặc https://.", "error");
   const form = new FormData();
   form.append("content", content);
-  form.append("commentLink", commentLinks.join("\n"));
+  form.append("commentLink", commentLines.join("\n"));
   if (scheduledAt) form.append("scheduledAt", new Date(scheduledAt).toISOString());
   form.append("pageIds", JSON.stringify(selectedPages));
   const file = document.getElementById("facebookMediaInput")?.files?.[0];
@@ -5963,9 +6095,11 @@ async function submitFacebookPublisher() {
     if (!response.ok) throw new Error(payload.message || "Không thể gửi chiến dịch Facebook.");
     appendFacebookHistory({ status: "success", label: `${selectedPages.length} Page đã nhận bài`, detail: payload.message || "Đã đăng bài và bình luận link.", time: new Date().toLocaleTimeString("vi-VN"), results: payload.results || [], scheduledAt: payload.scheduledAt || null });
     const successMessage = payload.scheduledAt ? `Đã lên lịch đăng cho ${selectedPages.length} Page.` : `Đăng bài thành công trên ${selectedPages.length} Page.`;
+    renderFacebookPublisherSummary(payload.scheduledAt ? "Scheduled" : "Published");
     toast(successMessage, "success");
   } catch (error) {
     appendFacebookHistory({ status: "failed", label: "Chiến dịch chưa được gửi", detail: error.message, time: new Date().toLocaleTimeString("vi-VN") });
+    renderFacebookPublisherSummary("Publishing failed");
     toast(error.message || "Không thể gửi chiến dịch.", "error");
   } finally {
     setFacebookPublishBusy(false);
@@ -5996,6 +6130,9 @@ function initFacebookPublisher() {
     if (count) count.textContent = `${content.value.length}/63206`;
   });
   document.getElementById("facebookMediaInput")?.addEventListener("change", (event) => previewFacebookMedia(event.target.files?.[0]));
+  document.getElementById("facebookCommentLink")?.addEventListener("input", () => renderFacebookPublisherSummary());
+  document.getElementById("facebookScheduledAt")?.addEventListener("input", () => renderFacebookPublisherSummary());
+  renderFacebookPublisherSummary();
 }
 function navigate(page, el) {
   const requestedPage = page;
