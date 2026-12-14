@@ -758,23 +758,70 @@ function getFacebookPageToken(page) {
   return token;
 }
 
+function isFacebookPublicFeedPost(post) {
+  return Boolean(post) && post.is_published !== false && post.is_hidden !== true;
+}
+
+function extractFacebookPostMediaViews(payload) {
+  const metric = Array.isArray(payload?.data)
+    ? payload.data.find((item) => ["post_media_view"].includes(item?.name))
+    : null;
+  const value = metric?.values?.[0]?.value ?? metric?.value;
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : null;
+}
+
+async function getFacebookPostMediaViews(postId, pageToken) {
+  if (!postId || !pageToken) return null;
+  const encodedPostId = encodeURIComponent(postId);
+  const encodedToken = encodeURIComponent(pageToken);
+  const insightPaths = [
+    "/" + encodedPostId + "/insights/post_media_view?period=lifetime&access_token=" + encodedToken,
+    "/" + encodedPostId + "/insights?metric=post_media_view&period=lifetime&access_token=" + encodedToken,
+  ];
+  let lastError = null;
+  for (const insightPath of insightPaths) {
+    try {
+      const views = extractFacebookPostMediaViews(await graphRequest(insightPath));
+      if (views !== null) return views;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (lastError) {
+    console.warn("[facebook/posts] insights unavailable", JSON.stringify({
+      postId,
+      code: lastError.code || null,
+      message: lastError.message || "",
+    }));
+  }
+  return null;
+}
 app.get("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.query.pageId);
     if (!page) return res.status(404).json({ message: "Không tìm thấy Page đã kết nối." });
     const limit = Math.min(Math.max(Number(req.query.limit || 10), 1), 100);
     const queryParams = {
-      fields: "id,message,created_time,permalink_url,is_published,attachments,story",
+      fields: "id,message,created_time,permalink_url,is_published,is_hidden,attachments,story",
       limit: String(limit),
       access_token: getFacebookPageToken(page),
     };
     const after = String(req.query.after || "").trim();
     const before = String(req.query.before || "").trim();
+    const includeViews = String(req.query.includeViews || "1") !== "0";
     if (after) queryParams.after = after;
     if (before) queryParams.before = before;
     const query = new URLSearchParams(queryParams);
     const payload = await graphRequest("/" + page.id + "/feed?" + query.toString());
-    return res.json({ page: { id: page.id, name: page.name }, posts: Array.isArray(payload.data) ? payload.data : [], paging: payload.paging || null });
+    const feedPosts = (Array.isArray(payload.data) ? payload.data : []).filter(isFacebookPublicFeedPost);
+    const posts = includeViews
+      ? await mapWithConcurrency(feedPosts, 3, async (post) => ({
+          ...post,
+          views: await getFacebookPostMediaViews(post.id, getFacebookPageToken(page)),
+        }))
+      : feedPosts;
+    return res.json({ page: { id: page.id, name: page.name }, posts, paging: payload.paging || null });
   } catch (error) {
     console.error("[facebook/posts]", error.message);
     return res.status(502).json({ message: error.message || "Không tải được danh sách bài Facebook." });
@@ -3412,7 +3459,7 @@ const FACEBOOK_APP_ID = (process.env.FACEBOOK_APP_ID || "").trim();
 const FACEBOOK_APP_SECRET = (process.env.FACEBOOK_APP_SECRET || "").trim();
 const FACEBOOK_REDIRECT_URI = (process.env.FACEBOOK_REDIRECT_URI || BASE_URL + "/api/facebook/oauth/callback").trim();
 const FACEBOOK_GRAPH_VERSION = "v27.0";
-const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_read_user_content";
+const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_read_user_content,read_insights";
 const TIKTOK_PRODUCT_PATH_PATTERN =
   /\/(?:view\/product|(?:[a-z]{2}(?:-[a-z]{2})?\/)?pdp)\/(\d+)/i;
 
@@ -15067,6 +15114,8 @@ module.exports.__testUtils = {
   getFacebookAttachedMediaParameters,
   buildFacebookPublisherR2ObjectKey,
   isFacebookPublisherR2KeyForUser,
+  isFacebookPublicFeedPost,
+  extractFacebookPostMediaViews,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;

@@ -39,3 +39,16 @@ test('Facebook Publisher R2 keys are scoped to the authenticated user', () => {
   assert.equal(__testUtils.isFacebookPublisherR2KeyForUser(key, '74'), true);
   assert.equal(__testUtils.isFacebookPublisherR2KeyForUser(key, '75'), false);
 });
+
+test("Facebook post feed keeps only public published posts", () => {
+  assert.equal(__testUtils.isFacebookPublicFeedPost({ is_published: true, is_hidden: false }), true);
+  assert.equal(__testUtils.isFacebookPublicFeedPost({ is_published: false, is_hidden: false }), false);
+  assert.equal(__testUtils.isFacebookPublicFeedPost({ is_published: true, is_hidden: true }), false);
+});
+
+test("Facebook post insights parser returns media views and null when unavailable", () => {
+  assert.equal(__testUtils.extractFacebookPostMediaViews({ data: [{ name: "post_media_view", values: [{ value: 12 }] }] }), 12);
+  assert.equal(__testUtils.extractFacebookPostMediaViews({ data: [{ name: "post_media_view", values: [{ value: "34" }] }] }), 34);
+  assert.equal(__testUtils.extractFacebookPostMediaViews({ data: [] }), null);
+  assert.equal(__testUtils.extractFacebookPostMediaViews({ error: { message: "not available" } }), null);
+});
