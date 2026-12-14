@@ -5798,12 +5798,13 @@ function renderFacebookPosts(posts, page) {
   }
   list.innerHTML = posts.map((post) => {
     const thumbnail = facebookPostThumbnail(post);
+    const viewsLabel = post.views == null ? "Lượt xem: Chưa có dữ liệu" : "Lượt xem: " + Number(post.views).toLocaleString("vi-VN");
     return `
     <article class="facebook-post-row" data-facebook-post-id="${escapeHtml(post.id)}">
       ${thumbnail ? `<img class="facebook-post-thumb" src="${escapeHtml(thumbnail)}" alt="" loading="lazy">` : '<div class="facebook-post-thumb facebook-post-thumb-empty" aria-hidden="true">Bài</div>'}
       <div class="facebook-post-row-copy">
         <strong>${escapeHtml(post.message || post.story || "Bài đăng không có nội dung chữ")}</strong>
-        <small>${escapeHtml(post.created_time || "")} · ${escapeHtml(page.name || "Facebook Page")}</small>
+        <small>${escapeHtml(post.created_time || "")} · ${escapeHtml(page.name || "Facebook Page")} · ${escapeHtml(viewsLabel)}</small>
       </div>
       <div class="facebook-post-row-actions">
         ${post.permalink_url ? `<a href="${escapeHtml(post.permalink_url)}" target="_blank" rel="noopener noreferrer">Mở</a>` : ""}
@@ -5947,15 +5948,24 @@ async function deleteFacebookPostAcrossPages(post, currentPage) {
   const message = String(post.message || "").trim();
   if (message) {
     const otherPages = facebookPublisherState.pages.filter((page) => String(page.id) !== String(currentPage.id));
-    const matches = await Promise.all(otherPages.map(async (page) => {
-      try {
-        const response = await fetch("/api/facebook/posts?pageId=" + encodeURIComponent(page.id) + "&limit=100", { credentials: "same-origin" });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) return null;
-        const match = (payload.posts || []).find((candidate) => String(candidate.message || "").trim() === message);
-        return match ? { pageId: page.id, postId: match.id } : null;
-      } catch (_) { return null; }
-    }));
+    const matches = new Array(otherPages.length);
+    let nextPageIndex = 0;
+    async function findMatchWorker() {
+      while (nextPageIndex < otherPages.length) {
+        const pageIndex = nextPageIndex++;
+        const page = otherPages[pageIndex];
+        try {
+          const response = await fetch("/api/facebook/posts?pageId=" + encodeURIComponent(page.id) + "&limit=100&includeViews=0", { credentials: "same-origin" });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) continue;
+          const match = (payload.posts || []).find((candidate) => String(candidate.message || "").trim() === message);
+          matches[pageIndex] = match ? { pageId: page.id, postId: match.id } : null;
+        } catch (_) {
+          matches[pageIndex] = null;
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, otherPages.length) }, () => findMatchWorker()));
     items.push(...matches.filter(Boolean));
   }
   const response = await fetch("/api/facebook/posts/delete-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items }) });
