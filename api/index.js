@@ -639,22 +639,24 @@ async function mapWithConcurrency(items, concurrency, mapper) {
 async function postFacebookCommentsWithRetry(postId, commentLines, pageToken, attempts = 3) {
   let lastError = null;
   const commentIds = [];
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+  let nextIndex = 0;
+  for (let attempt = 0; attempt < attempts && nextIndex < commentLines.length; attempt += 1) {
     try {
-      for (const commentText of commentLines) {
+      while (nextIndex < commentLines.length) {
         const comment = await graphRequest("/" + postId + "/comments", {
           method: "POST",
-          body: new URLSearchParams({ message: commentText, access_token: pageToken }),
+          body: new URLSearchParams({ message: commentLines[nextIndex], access_token: pageToken }),
         });
         if (comment?.id) commentIds.push(String(comment.id));
+        nextIndex += 1;
       }
-      return { posted: commentLines.length, error: null, commentIds };
+      return { posted: nextIndex, error: null, commentIds };
     } catch (error) {
       lastError = error;
       if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
     }
   }
-  return { posted: 0, error: lastError, commentIds };
+  return { posted: nextIndex, error: lastError, commentIds };
 }
 
 function buildFacebookScheduledCommentRows({ userId, scheduledFor, commentLines, results }) {
@@ -2462,6 +2464,22 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Could not publish to Facebook." });
   }
 });
+function hasFacebookCommentWithText(comments, commentText) {
+  const expected = String(commentText || "").trim();
+  if (!expected) return false;
+  return (Array.isArray(comments) ? comments : []).some(
+    (comment) => String(comment?.message || "").trim() === expected,
+  );
+}
+
+async function findFacebookExistingComment(postId, commentText, pageToken) {
+  const payload = await graphRequest("/" + encodeURIComponent(postId) + "/comments?fields=id,message&limit=100&access_token=" + encodeURIComponent(pageToken));
+  const comments = Array.isArray(payload?.data) ? payload.data : [];
+  return hasFacebookCommentWithText(comments, commentText)
+    ? comments.find((comment) => String(comment?.message || "").trim() === String(commentText || "").trim()) || null
+    : null;
+}
+
 async function processFacebookScheduledComment(database, job) {
   const claimed = await database.claimFacebookScheduledComment(job.id);
   if (!claimed) return { status: "skipped" };
@@ -2477,6 +2495,17 @@ async function processFacebookScheduledComment(database, job) {
       processing_started_at: null,
     });
     return { status: "deferred" };
+  }
+  const existingComment = await findFacebookExistingComment(job.post_id, job.comment_text, pageToken);
+  if (existingComment) {
+    await database.updateFacebookScheduledComment(job.id, {
+      status: "posted",
+      last_error: null,
+      posted_comment_id: existingComment.id || null,
+      posted_at: new Date().toISOString(),
+      processing_started_at: null,
+    });
+    return { status: "posted", deduplicated: true };
   }
   const result = await postFacebookCommentsWithRetry(job.post_id, [job.comment_text], pageToken);
   if (result.error) throw result.error;
@@ -15222,6 +15251,7 @@ module.exports.__testUtils = {
   isFacebookPublicFeedPost,
   extractFacebookPostMediaViews,
   buildFacebookScheduledCommentRows,
+  hasFacebookCommentWithText,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
