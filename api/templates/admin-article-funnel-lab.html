@@ -4737,6 +4737,8 @@
           });
         }
 
+        hydrateAffiliateDefaults();
+
         function setFieldStatus(fieldKey, message = "", tone = "") {
           const node = document.querySelector(
             `[data-link-health-status="${fieldKey}"]`,
@@ -5005,12 +5007,7 @@
             }
             affiliatePresets = mapAffiliatePresetsFromUser(data.user || {});
           } catch (_) {
-            affiliatePresets = {
-              shopee: "",
-              tiktok: "",
-              tiktokIosLabVtUrl: "",
-              shopeeSources: [],
-            };
+            // Keep the bootstrap presets supplied by the parent page when the refresh fails.
           }
           syncAffiliatePresetButtons();
           hydrateAffiliateDefaults();

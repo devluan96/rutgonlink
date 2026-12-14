@@ -24,7 +24,7 @@ const AUTO_ALIAS_MAX_LENGTH = 90;
 const RECENT_STATS_WINDOW_DAYS = 7;
 const DEFAULT_STATS_RANGE_DAYS = 1;
 const ALLOWED_STATS_RANGE_DAYS = new Set([1, 7, 14]);
-const LINKS_PAGE_FETCH_LIMIT = 10;
+const LINKS_PAGE_FETCH_LIMIT = 50;
 const BILLING_DATA_CACHE_TTL_MS = 60000;
 const ACCOUNT_LOGIN_EVENTS_CACHE_TTL_MS = 60000;
 const PERSISTED_STATS_CACHE_VERSION = "v1";
@@ -195,7 +195,7 @@ const articleFunnelLabPendingOpenIdStorageKey =
   "rutgonlink-lab-pending-open-id";
 const articleFunnelLabDebugStorageKey = "rutgonlink-lab-debug";
 const articleFunnelLabSrcdocAssetUrl =
-  "/article-funnel-lab-srcdoc.js?v=20261129-creation-studio-v15-5";
+  "/article-funnel-lab-srcdoc.js?v=20261214-creation-studio-v15-6";
 const linksSubtabStorageKey = "rutgonlink-links-subtab";
 let createSubtab =
   localStorage.getItem(createSubtabStorageKey) === "lab" ? "lab" : "standard";
@@ -405,7 +405,7 @@ function clearPersistentStatsDataCaches() {
     localStorage.removeItem(
       buildPersistentStatsCacheKey("stats-summary-compact"),
     );
-    localStorage.removeItem(buildPersistentStatsCacheKey("links-payload"));
+    localStorage.removeItem(buildPersistentStatsCacheKey("links-payload-v2"));
   } catch (_) {}
 }
 
@@ -450,7 +450,7 @@ function hydrateStatsCachesFromPersistentStorage() {
       compactStatsSummaryPayloadCacheAt = Date.now();
     }
 
-    const persistedLinksPayload = readPersistentStatsCache("links-payload");
+    const persistedLinksPayload = readPersistentStatsCache("links-payload-v2");
     if (persistedLinksPayload) {
       linksPayloadCache = persistedLinksPayload;
       linksPayloadCacheAt = Date.now();
@@ -5709,7 +5709,7 @@ function renderFacebookHistoryLogCompact() {
     const results = Array.isArray(entry.results) ? entry.results : [];
     const rows = results.map((result, resultIndex) => {
       const ok = result.ok !== false && result.isPublished !== false;
-      const detail = ok ? (result.commentCount ? 'Post + ' + result.commentCount + ' comment(s)' : (result.postId ? 'Post created' : 'Facebook accepted the post')) : (result.error || entry.detail || 'Unknown error');
+      const detail = ok ? (result.commentError ? ((result.commentCount ? 'Post + ' + result.commentCount + ' comment(s)' : 'Post created') + '; comment error: ' + result.commentError) : (result.commentCount ? 'Post + ' + result.commentCount + ' comment(s)' : (result.postId ? 'Post created' : 'Facebook accepted the post'))) : (result.error || entry.detail || 'Unknown error');
       const link = ok && result.permalinkUrl ? '<a class="facebook-log-action-link" href="' + escapeHtml(result.permalinkUrl) + '" target="_blank" rel="noopener">Open post &#8599;</a>' : '';
       const retry = !ok && result.retryable !== false ? '<button type="button" class="facebook-log-retry" data-facebook-retry-entry="' + entryIndex + '" data-facebook-retry-result="' + resultIndex + '">&#272;&#259;ng l&#7841;i</button>' : '';
       const trace = result.fbtraceId ? '<small title="' + escapeHtml(result.fbtraceId) + '">fbtrace_id: ' + escapeHtml(result.fbtraceId) + '</small>' : '';
@@ -10810,7 +10810,7 @@ async function getLinksPayload({
     return linksPayloadCache;
   }
   if (!forceNetwork && preferCache !== false) {
-    const persistedLinksPayload = readPersistentStatsCache("links-payload");
+    const persistedLinksPayload = readPersistentStatsCache("links-payload-v2");
     if (persistedLinksPayload) {
       linksPayloadCache = persistedLinksPayload;
       linksPayloadCacheAt = Date.now();
@@ -10828,7 +10828,7 @@ async function getLinksPayload({
     }
     linksPayloadCache = payload || {};
     linksPayloadCacheAt = Date.now();
-    writePersistentStatsCache("links-payload", linksPayloadCache);
+    writePersistentStatsCache("links-payload-v2", linksPayloadCache);
     return payload || {};
   })();
   try {
