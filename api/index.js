@@ -621,6 +621,21 @@ async function graphRequest(pathname, options = {}) {
   }
 }
 
+async function mapWithConcurrency(items, concurrency, mapper) {
+  const output = new Array(items.length);
+  let nextIndex = 0;
+  async function worker() {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      output[index] = await mapper(items[index], index);
+    }
+  }
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return output;
+}
+
 async function postFacebookCommentsWithRetry(postId, commentLines, pageToken, attempts = 3) {
   let lastError = null;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -2269,8 +2284,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     if (commentLines.length !== commentLinks.length) return res.status(400).json({ message: "Each comment line must include an http:// or https:// URL." });
     const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
     if (selected.length !== pageIds.length) return res.status(400).json({ message: "Invalid Page selection." });
-    const results = [];
-    for (const page of selected) {
+    const results = await mapWithConcurrency(selected, 4, async (page) => {
       let publishedPostId = null;
       try {
         const pageToken = decryptSensitiveValue(page.access_token);
@@ -2306,10 +2320,6 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         publishedPostId = resolveFacebookPublishedPostId(post);
         let publishedPost = null;
         const isVideoPublish = Boolean(req.file?.mimetype?.startsWith("video/") || remoteMediaKey);
-        // Video posts may be transcoding after Facebook returns the post/video ID.
-        // Do not fail an otherwise successful publish because is_published is not
-        // visible during that short processing window. Photos/text keep the strict
-        // public-feed verification because their post is immediately readable.
         if (publishedPostId && !scheduledPublishTime && !isVideoPublish) {
           publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
           if (publishedPost.is_published !== true || publishedPost.is_hidden === true) throw new Error("Facebook did not expose this post in the public Page feed.");
@@ -2320,11 +2330,9 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
           const commentResult = await postFacebookCommentsWithRetry(publishedPostId, commentLines, pageToken);
           commentsPosted = commentResult.posted;
           commentError = commentResult.error;
-          // A video can be visible before its comments edge is ready. Keep the
-          // successful video result and expose the comment failure for retry.
           if (commentError && !isVideoPublish) throw commentError;
         }
-        results.push({ ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: isVideoPublish ? true : publishedPost ? publishedPost.is_published === true : null, commentCount: commentsPosted, commentError: commentError ? commentError.message : null });
+        return { ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: isVideoPublish ? true : publishedPost ? publishedPost.is_published === true : null, commentCount: commentsPosted, commentError: commentError ? commentError.message : null };
       } catch (error) {
         console.error("[facebook/publish] page failed", JSON.stringify({
           pageId: page.id,
@@ -2336,9 +2344,9 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
           fbtraceId: error.fbtraceId || null,
           message: error.message || "Facebook could not process this Page.",
         }));
-        results.push({ ok: false, pageId: page.id, pageName: page.name, postId: publishedPostId, error: error.message || "Facebook could not process this Page.", code: error.code || null, fbtraceId: error.fbtraceId || null, retryable: error.retryable !== false && !publishedPostId });
+        return { ok: false, pageId: page.id, pageName: page.name, postId: publishedPostId, error: error.message || "Facebook could not process this Page.", code: error.code || null, fbtraceId: error.fbtraceId || null, retryable: error.retryable !== false && !publishedPostId };
       }
-    }
+    });
     const succeeded = results.filter((result) => result.ok).length;
     const failed = results.filter((result) => !result.ok).length;
     let mediaCleaned = false;
