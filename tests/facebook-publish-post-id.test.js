@@ -32,3 +32,10 @@ test("Facebook photo media is attached to a real Page Feed post", () => {
     published: "true",
   });
 });
+
+test('Facebook Publisher R2 keys are scoped to the authenticated user', () => {
+  const key = __testUtils.buildFacebookPublisherR2ObjectKey('74', 'clip.mp4', 'video/mp4');
+  assert.equal(key.includes("/facebook-publisher/74/"), true);
+  assert.equal(__testUtils.isFacebookPublisherR2KeyForUser(key, '74'), true);
+  assert.equal(__testUtils.isFacebookPublisherR2KeyForUser(key, '75'), false);
+});

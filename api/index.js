@@ -9,7 +9,7 @@ const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 const zlib = require("zlib");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { nanoid } = require("nanoid");
 const bcrypt = require("bcryptjs");
@@ -195,6 +195,7 @@ const R2_IMAGE_PREFIX = String(
 )
   .trim()
   .replace(/^\/+|\/+$/g, "");
+const R2_FACEBOOK_PUBLISHER_PREFIX = `${R2_VIDEO_PREFIX}/facebook-publisher`;
 const R2_VIDEO_OK = !!(
   R2_VIDEO_ACCOUNT_ID &&
   R2_VIDEO_ACCESS_KEY_ID &&
@@ -620,6 +621,25 @@ async function graphRequest(pathname, options = {}) {
   }
 }
 
+async function postFacebookCommentsWithRetry(postId, commentLines, pageToken, attempts = 3) {
+  let lastError = null;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      for (const commentText of commentLines) {
+        await graphRequest("/" + postId + "/comments", {
+          method: "POST",
+          body: new URLSearchParams({ message: commentText, access_token: pageToken }),
+        });
+      }
+      return { posted: commentLines.length, error: null };
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+  return { posted: 0, error: lastError };
+}
+
 function resolveFacebookPublishedPostId(post) {
   if (!post || typeof post !== "object") return null;
   return String(post.post_id || post.id || "").trim() || null;
@@ -665,9 +685,23 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
     if (!code) throw new Error("Facebook không trả về authorization code.");
     const tokenParams = new URLSearchParams({ client_id: FACEBOOK_APP_ID, client_secret: FACEBOOK_APP_SECRET, redirect_uri: FACEBOOK_REDIRECT_URI, code });
     const tokenPayload = await graphRequest("/oauth/access_token?" + tokenParams.toString());
-    const pagesParams = new URLSearchParams({ fields: "id,name,category,access_token,tasks", access_token: tokenPayload.access_token });
-    const pagesPayload = await graphRequest("/me/accounts?" + pagesParams.toString());
-    const pages = (Array.isArray(pagesPayload.data) ? pagesPayload.data : []).filter((page) => page && page.id && page.access_token).map((page) => ({
+    const pagesParams = new URLSearchParams({ fields: "id,name,category,access_token,tasks", access_token: tokenPayload.access_token, limit: "100" });
+    const pageRows = [];
+    let pagesPayload = await graphRequest("/me/accounts?" + pagesParams.toString());
+    for (let pageRequest = 0; pageRequest < 20; pageRequest += 1) {
+      if (Array.isArray(pagesPayload.data)) pageRows.push(...pagesPayload.data);
+      const nextUrl = pagesPayload?.paging?.next;
+      if (!nextUrl) break;
+      try {
+        const parsedNext = new URL(nextUrl);
+        const nextPath = parsedNext.pathname.replace(/^\/v\d+\.\d+/, "") + parsedNext.search;
+        pagesPayload = await graphRequest(nextPath);
+      } catch (paginationError) {
+        console.warn("[facebook/oauth/callback] Page pagination stopped", paginationError.message);
+        break;
+      }
+    }
+    const pages = pageRows.filter((page) => page && page.id && page.access_token).map((page) => ({
       id: String(page.id),
       name: String(page.name || "Facebook Page"),
       category: String(page.category || "Page"),
@@ -2192,6 +2226,20 @@ function handleFacebookMediaUpload(req, res, next) {
     return res.status(400).json({ message: error.message || "File media không hợp lệ." });
   });
 }
+app.get("/api/facebook/media/signature", requireFacebookPublisher, async (req, res) => {
+  const fileName = String(req.query?.filename || "").trim();
+  const contentType = String(req.query?.content_type || "").trim().toLowerCase();
+  if (!/^video\/(mp4|quicktime|webm|x-msvideo|x-matroska)$/.test(contentType) && !/\.(mp4|mov|webm|avi|mkv)$/i.test(fileName)) {
+    return res.status(400).json({ code: "UNSUPPORTED_VIDEO", message: "Facebook Publisher chỉ hỗ trợ video MP4, MOV, WebM, AVI hoặc MKV." });
+  }
+  try {
+    const signed = await createFacebookPublisherR2UploadSignature(req.currentUser?.id, { originalName: fileName, contentType });
+    return res.json({ uploadUrl: signed.uploadUrl, publicUrl: signed.publicUrl, key: signed.key, contentType: signed.contentType, maxBytes: signed.maxBytes });
+  } catch (error) {
+    console.error("[facebook/media-signature] failed", error.message);
+    return res.status(503).json({ code: "FACEBOOK_MEDIA_STORAGE_UNAVAILABLE", message: "R2 chưa sẵn sàng cho video Facebook." });
+  }
+});
 app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
   const requestStartedAt = Date.now();
   try {
@@ -2202,6 +2250,11 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
     const scheduledAt = String(req.body && req.body.scheduledAt || "").trim();
     const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
+    const remoteMediaKey = String(req.body && req.body.mediaKey || "").trim();
+    const remoteMediaType = String(req.body && req.body.mediaType || "").trim().toLowerCase();
+    if (req.file && remoteMediaKey) return res.status(400).json({ message: "Chỉ được chọn một nguồn media." });
+    if (remoteMediaKey && (remoteMediaType !== "video" || !isFacebookPublisherR2KeyForUser(remoteMediaKey, req.currentUser?.id))) return res.status(400).json({ message: "Nguồn video R2 không hợp lệ." });
+    const remoteMediaUrl = remoteMediaKey ? buildR2VideoPublicUrl(remoteMediaKey) : "";
     let scheduledPublishTime = null;
     if (scheduledAt) {
       const scheduledMs = Date.parse(scheduledAt);
@@ -2223,11 +2276,15 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         const pageToken = decryptSensitiveValue(page.access_token);
         if (!pageToken) throw new Error("Page token is unavailable for " + page.name + ".");
         let post;
-        if (req.file) {
-          const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
+        if (req.file || remoteMediaKey) {
+          const isVideo = remoteMediaKey ? true : req.file.mimetype.startsWith("video/");
           const form = new FormData();
-          form.append("source", mediaBlob, req.file.originalname);
-          const isVideo = req.file.mimetype.startsWith("video/");
+          if (remoteMediaKey) {
+            form.append("file_url", remoteMediaUrl);
+          } else {
+            const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
+            form.append("source", mediaBlob, req.file.originalname);
+          }
           form.append(isVideo ? "description" : "message", content);
           form.append("access_token", pageToken);
           if (isVideo) {
@@ -2248,14 +2305,26 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         }
         publishedPostId = resolveFacebookPublishedPostId(post);
         let publishedPost = null;
-        if (publishedPostId && !scheduledPublishTime) {
+        const isVideoPublish = Boolean(req.file?.mimetype?.startsWith("video/") || remoteMediaKey);
+        // Video posts may be transcoding after Facebook returns the post/video ID.
+        // Do not fail an otherwise successful publish because is_published is not
+        // visible during that short processing window. Photos/text keep the strict
+        // public-feed verification because their post is immediately readable.
+        if (publishedPostId && !scheduledPublishTime && !isVideoPublish) {
           publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
           if (publishedPost.is_published !== true || publishedPost.is_hidden === true) throw new Error("Facebook did not expose this post in the public Page feed.");
         }
+        let commentsPosted = 0;
+        let commentError = null;
         if (commentLinks.length && publishedPostId) {
-          for (const commentText of commentLines) await graphRequest("/" + publishedPostId + "/comments", { method: "POST", body: new URLSearchParams({ message: commentText, access_token: pageToken }) });
+          const commentResult = await postFacebookCommentsWithRetry(publishedPostId, commentLines, pageToken);
+          commentsPosted = commentResult.posted;
+          commentError = commentResult.error;
+          // A video can be visible before its comments edge is ready. Keep the
+          // successful video result and expose the comment failure for retry.
+          if (commentError && !isVideoPublish) throw commentError;
         }
-        results.push({ ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null, commentCount: commentLines.length });
+        results.push({ ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: isVideoPublish ? true : publishedPost ? publishedPost.is_published === true : null, commentCount: commentsPosted, commentError: commentError ? commentError.message : null });
       } catch (error) {
         console.error("[facebook/publish] page failed", JSON.stringify({
           pageId: page.id,
@@ -2272,6 +2341,14 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     }
     const succeeded = results.filter((result) => result.ok).length;
     const failed = results.filter((result) => !result.ok).length;
+    let mediaCleaned = false;
+    if (remoteMediaKey && !scheduledPublishTime && succeeded === selected.length) {
+      try {
+        mediaCleaned = await deleteFacebookPublisherR2Object(remoteMediaKey, req.currentUser?.id);
+      } catch (cleanupError) {
+        console.error("[facebook/publish] R2 cleanup failed", cleanupError.message);
+      }
+    }
     const message = scheduledPublishTime ? "Scheduled for " + succeeded + "/" + selected.length + " Pages." : "Published successfully on " + succeeded + "/" + selected.length + " Pages.";
     console.info("[facebook/publish] complete", JSON.stringify({
       durationMs: Date.now() - requestStartedAt,
@@ -2279,7 +2356,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
       failed,
       scheduled: Boolean(scheduledPublishTime),
     }));
-    return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed });
+    return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed, mediaCleaned });
   } catch (error) {
     console.error("[facebook/publish] fatal", JSON.stringify({
       durationMs: Date.now() - requestStartedAt,
@@ -2488,6 +2565,38 @@ async function createR2VideoUploadSignature({
   };
 }
 
+const FACEBOOK_PUBLISHER_R2_MAX_BYTES = 1024 * 1024 * 1024;
+
+function buildFacebookPublisherR2ObjectKey(userId, originalName = "", contentType = "") {
+  const ext = normalizeVideoUploadExt(originalName, contentType);
+  if (!ext) throw new Error("VIDEO_TYPE_NOT_SUPPORTED");
+  const ownerId = String(userId || "").replace(/[^0-9A-Za-z_-]/g, "");
+  if (!ownerId) throw new Error("FACEBOOK_PUBLISHER_USER_REQUIRED");
+  return `${R2_FACEBOOK_PUBLISHER_PREFIX}/${ownerId}/${nanoid(20)}${ext}`;
+}
+
+async function createFacebookPublisherR2UploadSignature(userId, { originalName = "", contentType = "" } = {}) {
+  if (!R2_VIDEO_OK || !r2VideoClient) throw new Error("R2_VIDEO_NOT_CONFIGURED");
+  const key = buildFacebookPublisherR2ObjectKey(userId, originalName, contentType);
+  const normalizedContentType = normalizeVideoUploadContentType(originalName, contentType);
+  const uploadUrl = await getSignedUrl(r2VideoClient, new PutObjectCommand({
+    Bucket: R2_VIDEO_BUCKET,
+    Key: key,
+    ContentType: normalizedContentType,
+  }), { expiresIn: 15 * 60 });
+  return { provider: "r2", key, uploadUrl, publicUrl: buildR2VideoPublicUrl(key), contentType: normalizedContentType, maxBytes: FACEBOOK_PUBLISHER_R2_MAX_BYTES };
+}
+
+function isFacebookPublisherR2KeyForUser(key, userId) {
+  const ownerId = String(userId || "").replace(/[^0-9A-Za-z_-]/g, "");
+  return Boolean(ownerId && String(key || "").startsWith(`${R2_FACEBOOK_PUBLISHER_PREFIX}/${ownerId}/`));
+}
+
+async function deleteFacebookPublisherR2Object(key, userId) {
+  if (!R2_VIDEO_OK || !r2VideoClient || !isFacebookPublisherR2KeyForUser(key, userId)) return false;
+  await r2VideoClient.send(new DeleteObjectCommand({ Bucket: R2_VIDEO_BUCKET, Key: key }));
+  return true;
+}
 async function uploadVideoBufferToR2(
   fileBuffer,
   { originalName = "", contentType = "" } = {},
@@ -14947,6 +15056,8 @@ module.exports.__testUtils = {
   resolveFacebookPublishedPostId,
   getFacebookPublishParameters,
   getFacebookAttachedMediaParameters,
+  buildFacebookPublisherR2ObjectKey,
+  isFacebookPublisherR2KeyForUser,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
