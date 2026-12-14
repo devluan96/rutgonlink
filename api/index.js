@@ -2378,7 +2378,6 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
           const commentResult = await postFacebookCommentsWithRetry(publishedPostId, commentLines, pageToken);
           commentsPosted = commentResult.posted;
           commentError = commentResult.error;
-          if (commentError && !isVideoPublish) throw commentError;
         }
         return { ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: isVideoPublish ? true : publishedPost ? publishedPost.is_published === true : null, commentCount: commentsPosted, commentError: commentError ? commentError.message : null };
       } catch (error) {
@@ -12176,10 +12175,9 @@ app.get("/api/links", async (req, res) => {
     const user = await resolveUser(req);
     const userId = user?.id || null;
     const guestSessionId = user ? null : req.guestSessionId;
-    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 50);
     const includeLabs = !!user && canUseArticleFunnelLab(user);
-    const [totalLinks, recentLinks, recentLabs] = await Promise.all([
-      database.countLinks(userId, guestSessionId),
+    const [recentLinks, recentLabs] = await Promise.all([
       database.getRecentLinks(userId, guestSessionId, {
         limit,
         select: "stats",
@@ -12191,7 +12189,7 @@ app.get("/api/links", async (req, res) => {
         : Promise.resolve([]),
     ]);
     res.json({
-      totalLinks: Number(totalLinks || 0),
+      totalLinks: recentLinks.length,
       recent: recentLinks.map((link) => ({
         ...link,
         short_url: buildLinkShortUrl(link, publicBaseUrl),
