@@ -6147,7 +6147,7 @@ async function submitFacebookPublisher() {
       facebookPublisherState.pendingRemoteMedia = remoteMedia;
     } catch (error) {
       setFacebookPublishBusy(false);
-      return toast(error.message || "Kh�ng t�i ��c video l�n R2.", "error");
+      return toast(error.message || "Không tải được video lên R2.", "error");
     }
   }
 
@@ -6159,7 +6159,7 @@ async function submitFacebookPublisher() {
   const campaign = {
     status: "pending",
     label: "Publishing to " + selectedPages.length + " Page(s)",
-    detail: "ang x� l� theo t�ng l�...",
+    detail: "\u0110ang x\u1eed l\u00fd theo t\u1eebng l\u00f4...",
     time: new Date().toLocaleTimeString("vi-VN"),
     results: [],
     scheduledAt: null,
@@ -6186,11 +6186,11 @@ async function submitFacebookPublisher() {
         form.append("mediaType", remoteMedia.type);
         form.append("mediaName", remoteMedia.name);
       } else if (file) {
-        if (file.size > 4 * 1024 * 1024) throw new Error("�nh t�i a 4 MB khi ng qua Vercel.");
+        if (file.size > 4 * 1024 * 1024) throw new Error("\u1ea2nh t\u1ed1i \u0111a 4 MB khi \u0111\u0103ng qua Vercel.");
         form.append("media", file);
       }
 
-      campaign.detail = "ang x� l� l� " + (batchIndex + 1) + "/" + batches.length + "...";
+      campaign.detail = "\u0110ang x\u1eed l\u00f4 " + (batchIndex + 1) + "/" + batches.length + "...";
       renderFacebookHistoryLogCompact();
       const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
       const payload = await response.json().catch(() => ({}));
@@ -6201,15 +6201,15 @@ async function submitFacebookPublisher() {
       failed += Number(payload.failed ?? results.filter((result) => !result.ok).length);
       scheduledResponse = payload.scheduledAt || scheduledResponse;
       campaign.status = succeeded && failed ? "partial" : succeeded ? "success" : "pending";
-      campaign.detail = "� x� l� " + campaign.results.length + "/" + selectedPages.length + " Page(s).";
+      campaign.detail = "\u0110\u00e3 x\u1eed l\u00fd " + campaign.results.length + "/" + selectedPages.length + " Page(s).";
       renderFacebookHistoryLogCompact();
       renderFacebookPublisherSummary("Publishing " + campaign.results.length + "/" + selectedPages.length);
     }
 
     campaign.status = succeeded && failed ? "partial" : succeeded ? "success" : "failed";
     campaign.detail = scheduledResponse
-      ? "� l�n l�ch " + succeeded + "/" + selectedPages.length + " Page(s)."
-      : "� ng " + succeeded + "/" + selectedPages.length + " Page(s).";
+      ? "\u0110\u00e3 l\u00ean l\u1ecbch " + succeeded + "/" + selectedPages.length + " Page(s)."
+      : "\u0110\u00e3 \u0111\u0103ng " + succeeded + "/" + selectedPages.length + " Page(s).";
     campaign.scheduledAt = scheduledResponse;
     renderFacebookHistoryLogCompact();
     renderFacebookPublisherSummary(campaign.status === "partial" ? "Partial failure" : scheduledResponse ? "Scheduled" : succeeded ? "Published" : "Publishing failed");
