@@ -83,3 +83,9 @@ test("Scheduled Facebook comments are queued once per published Page post", () =
     },
   ]);
 });
+
+
+test("Facebook scheduled comment duplicate guard matches exact existing text", () => {
+  assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/a"), true);
+  assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/b"), false);
+});
