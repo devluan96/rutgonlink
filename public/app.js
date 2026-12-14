@@ -5642,7 +5642,7 @@ function renderFacebookPublisherSummary(statusOverride = "") {
   if (statusEl) statusEl.textContent = statusOverride || (facebookPublisherState.connected ? (selected ? "Ready" : "Select a Page") : "Connect Facebook");
 }
 
-function renderFacebookHistoryLog() {
+function renderFacebookHistoryLogLegacy() {
   const history = document.getElementById("facebookPublisherHistory");
   const summary = document.getElementById("facebookLogSummary");
   if (!history) return;
@@ -5688,25 +5688,60 @@ async function retryFacebookPublish(entryIndex, resultIndex) {
 
 function clearFacebookHistory() {
   facebookPublisherState.history = [];
-  renderFacebookHistoryLog();
+  renderFacebookHistoryLogCompact();
   renderFacebookPublisherSummary("Ready");
 }
 
+function renderFacebookHistoryLogCompact() {
+  const history = document.getElementById('facebookPublisherHistory');
+  const summary = document.getElementById('facebookLogSummary');
+  if (!history) return;
+  const entries = Array.isArray(facebookPublisherState.history) ? facebookPublisherState.history : [];
+  if (!entries.length) {
+    if (summary) summary.textContent = 'No activity in this session.';
+    history.innerHTML = '<div class="facebook-history-empty"><strong>Nhat ky se xuat hien tai day</strong><span>Moi Page se hien trang thai va hanh dong.</span></div>';
+    return;
+  }
+  const successCount = entries.reduce((n,e) => n + (e.results || []).filter(r => r.ok !== false && r.isPublished !== false).length, 0);
+  const failedCount = entries.reduce((n,e) => n + (e.results || []).filter(r => r.ok === false || r.isPublished === false).length, 0);
+  if (summary) summary.textContent = successCount + ' Page succeeded' + (failedCount ? ', ' + failedCount + ' failed' : '') + ' - ' + entries.length + ' campaign(s)';
+  history.innerHTML = entries.map((entry, entryIndex) => {
+    const results = Array.isArray(entry.results) ? entry.results : [];
+    const rows = results.map((result, resultIndex) => {
+      const ok = result.ok !== false && result.isPublished !== false;
+      const detail = ok ? (result.commentCount ? 'Post + ' + result.commentCount + ' comment(s)' : (result.postId ? 'Post created' : 'Facebook accepted the post')) : (result.error || entry.detail || 'Unknown error');
+      const link = ok && result.permalinkUrl ? '<a class="facebook-log-action-link" href="' + escapeHtml(result.permalinkUrl) + '" target="_blank" rel="noopener">Open post &#8599;</a>' : '';
+      const retry = !ok && result.retryable !== false ? '<button type="button" class="facebook-log-retry" data-facebook-retry-entry="' + entryIndex + '" data-facebook-retry-result="' + resultIndex + '">&#272;&#259;ng l&#7841;i</button>' : '';
+      const trace = result.fbtraceId ? '<small title="' + escapeHtml(result.fbtraceId) + '">fbtrace_id: ' + escapeHtml(result.fbtraceId) + '</small>' : '';
+      return '<div class="facebook-log-result ' + (ok ? 'is-success' : 'is-failed') + '"><div class="facebook-log-result-copy"><strong>' + escapeHtml(result.pageName || result.pageId || 'Facebook Page') + '</strong><span title="' + escapeHtml(detail) + '">' + escapeHtml(detail) + '</span>' + trace + '</div><span class="facebook-log-result-status ' + (ok ? 'is-success' : 'is-pending') + '">' + (ok ? '&#272;&#227; &#273;&#259;ng' : 'L&#7895;i') + '</span><div class="facebook-log-result-actions">' + link + retry + '</div></div>';
+    }).join('');
+    const failed = results.filter(r => r.ok === false || r.isPublished === false).length;
+    return '<article class="facebook-log-entry ' + (failed ? 'is-failed' : 'is-success') + '"><div class="facebook-log-entry-head"><div class="facebook-log-entry-title"><strong>' + escapeHtml(entry.label || 'Facebook Publisher') + '</strong><small>' + escapeHtml(entry.time || '') + '</small></div><span class="facebook-log-entry-summary">' + (failed ? failed + ' failed' : 'All succeeded') + '</span><button type="button" class="facebook-text-button" data-facebook-delete-campaign="' + entryIndex + '">Delete</button></div><div class="facebook-live-log-results">' + (rows || '<div class="facebook-history-empty">No Page result.</div>') + '</div></article>';
+  }).join('');
+  history.onclick = (event) => {
+    const retryButton = event.target.closest('[data-facebook-retry-entry]');
+    if (retryButton) return void retryFacebookPublish(Number(retryButton.dataset.facebookRetryEntry), Number(retryButton.dataset.facebookRetryResult));
+    const deleteButton = event.target.closest('[data-facebook-delete-campaign]');
+    if (deleteButton) void deleteFacebookCampaign(Number(deleteButton.dataset.facebookDeleteCampaign));
+  };
+}
+
 function switchFacebookPublisherTab(tab) {
-  const activeTab = tab === "posts" ? "posts" : tab === "schedule" ? "schedule" : "compose";
+  const activeTab = ["schedule", "posts", "log"].includes(tab) ? tab : "compose";
   document.querySelectorAll("[data-facebook-tab]").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.facebookTab === activeTab);
   });
   const composePanel = document.getElementById("facebookComposePanel");
   const schedulePanel = document.getElementById("facebookSchedulePanel");
   const postsPanel = document.getElementById("facebookPostsPanel");
-  const historyPanel = document.getElementById("facebookCampaignHistoryPanel");
+  const logPanel = document.getElementById("facebookLogPanel");
   if (composePanel) composePanel.hidden = activeTab !== "compose";
   if (schedulePanel) schedulePanel.hidden = activeTab !== "schedule";
   if (postsPanel) postsPanel.hidden = activeTab !== "posts";
-  if (historyPanel) historyPanel.hidden = activeTab !== "compose";
+  if (logPanel) logPanel.hidden = activeTab !== "log";
   if (activeTab === "posts") void loadFacebookPosts();
   if (activeTab === "schedule") renderFacebookScheduleList();
+  if (activeTab === "log") renderFacebookHistoryLogCompact();
 }
 
 function openFacebookScheduleComposer() {
@@ -6060,7 +6095,7 @@ function renderFacebookScheduleList() {
 
 function appendFacebookHistory(item) {
   facebookPublisherState.history.unshift(item);
-  renderFacebookHistoryLog();
+  renderFacebookHistoryLogCompact();
   renderFacebookScheduleList();
 }
 async function deleteFacebookCampaign(index) {
@@ -6072,7 +6107,7 @@ async function deleteFacebookCampaign(index) {
   if (!response.ok) return toast(payload.message || "Không xóa được chiến dịch.", "error");
   toast(payload.message || "Đã xóa chiến dịch.", "success");
   facebookPublisherState.history.splice(index, 1);
-  renderFacebookHistoryLog();
+  renderFacebookHistoryLogCompact();
 }
 
 function setFacebookPublishBusy(isBusy) {
@@ -6101,55 +6136,96 @@ async function submitFacebookPublisher() {
   if (!content) return toast("Please enter post content.", "error");
   if (!selectedPages.length) return toast("Select at least one Page.", "error");
   if (commentLines.length !== commentLinks.length) return toast("Each comment line must include an http:// or https:// URL.", "error");
-  const form = new FormData();
-  form.append("content", content);
-  form.append("commentLink", commentLines.join("\n"));
-  if (scheduledAt) form.append("scheduledAt", new Date(scheduledAt).toISOString());
-  form.append("pageIds", JSON.stringify(selectedPages));
+
   const file = document.getElementById("facebookMediaInput")?.files?.[0];
-  if (file) {
-    if (file.type.startsWith("video/")) {
-      try {
-        const pending = facebookPublisherState.pendingRemoteMedia;
-        const samePending = pending && pending.name === file.name && pending.size === file.size;
-        setFacebookPublishBusy(true);
-        const remoteMedia = samePending ? pending : await uploadFacebookVideoToR2(file);
-        facebookPublisherState.pendingRemoteMedia = remoteMedia;
+  let remoteMedia = facebookPublisherState.pendingRemoteMedia;
+  if (file?.type.startsWith("video/")) {
+    try {
+      const samePending = remoteMedia && remoteMedia.name === file.name && remoteMedia.size === file.size;
+      setFacebookPublishBusy(true);
+      remoteMedia = samePending ? remoteMedia : await uploadFacebookVideoToR2(file);
+      facebookPublisherState.pendingRemoteMedia = remoteMedia;
+    } catch (error) {
+      setFacebookPublishBusy(false);
+      return toast(error.message || "Kh�ng t�i ��c video l�n R2.", "error");
+    }
+  }
+
+  const batchSize = 6;
+  const batches = [];
+  for (let index = 0; index < selectedPages.length; index += batchSize) {
+    batches.push(selectedPages.slice(index, index + batchSize));
+  }
+  const campaign = {
+    status: "pending",
+    label: "Publishing to " + selectedPages.length + " Page(s)",
+    detail: "ang x� l� theo t�ng l�...",
+    time: new Date().toLocaleTimeString("vi-VN"),
+    results: [],
+    scheduledAt: null,
+  };
+  facebookPublisherState.history.unshift(campaign);
+  renderFacebookHistoryLogCompact();
+  renderFacebookScheduleList();
+
+  setFacebookPublishBusy(true);
+  let succeeded = 0;
+  let failed = 0;
+  let scheduledResponse = null;
+  try {
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+      const batchPages = batches[batchIndex];
+      const form = new FormData();
+      form.append("content", content);
+      form.append("commentLink", commentLines.join("\n"));
+      if (scheduledAt) form.append("scheduledAt", new Date(scheduledAt).toISOString());
+      form.append("pageIds", JSON.stringify(batchPages));
+      form.append("cleanupMedia", batchIndex === batches.length - 1 ? "true" : "false");
+      if (remoteMedia) {
         form.append("mediaKey", remoteMedia.key);
         form.append("mediaType", remoteMedia.type);
         form.append("mediaName", remoteMedia.name);
-      } catch (error) {
-        setFacebookPublishBusy(false);
-        return toast(error.message || "Không tải được video lên R2.", "error");
+      } else if (file) {
+        if (file.size > 4 * 1024 * 1024) throw new Error("�nh t�i a 4 MB khi ng qua Vercel.");
+        form.append("media", file);
       }
-    } else {
-      if (file.size > 4 * 1024 * 1024) return toast("Ảnh tối đa 4 MB khi đăng qua Vercel.", "error");
-      form.append("media", file);
+
+      campaign.detail = "ang x� l� l� " + (batchIndex + 1) + "/" + batches.length + "...";
+      renderFacebookHistoryLogCompact();
+      const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok && !Array.isArray(payload.results)) throw new Error(payload.message || "Could not send Facebook campaign.");
+      const results = Array.isArray(payload.results) ? payload.results : [];
+      campaign.results.push(...results);
+      succeeded += Number(payload.succeeded ?? results.filter((result) => result.ok).length);
+      failed += Number(payload.failed ?? results.filter((result) => !result.ok).length);
+      scheduledResponse = payload.scheduledAt || scheduledResponse;
+      campaign.status = succeeded && failed ? "partial" : succeeded ? "success" : "pending";
+      campaign.detail = "� x� l� " + campaign.results.length + "/" + selectedPages.length + " Page(s).";
+      renderFacebookHistoryLogCompact();
+      renderFacebookPublisherSummary("Publishing " + campaign.results.length + "/" + selectedPages.length);
     }
-  }
-  setFacebookPublishBusy(true);
-  try {
-    const response = await fetch("/api/facebook/publish", { method: "POST", body: form, credentials: "same-origin" });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok && !Array.isArray(payload.results)) throw new Error(payload.message || "Could not send Facebook campaign.");
-    const results = Array.isArray(payload.results) ? payload.results : [];
-    const succeeded = Number(payload.succeeded ?? results.filter((result) => result.ok).length);
-    const failed = Number(payload.failed ?? results.filter((result) => !result.ok).length);
-    const status = succeeded && failed ? "partial" : succeeded ? "success" : "failed";
-    appendFacebookHistory({ status, label: "Publishing to " + selectedPages.length + " Page(s)", detail: payload.message || ("Succeeded on " + succeeded + "/" + selectedPages.length + " Page(s)"), time: new Date().toLocaleTimeString("vi-VN"), results, scheduledAt: payload.scheduledAt || null });
-    renderFacebookPublisherSummary(status === "partial" ? "Partial failure" : payload.scheduledAt ? "Scheduled" : succeeded ? "Published" : "Publishing failed");
+
+    campaign.status = succeeded && failed ? "partial" : succeeded ? "success" : "failed";
+    campaign.detail = scheduledResponse
+      ? "� l�n l�ch " + succeeded + "/" + selectedPages.length + " Page(s)."
+      : "� ng " + succeeded + "/" + selectedPages.length + " Page(s).";
+    campaign.scheduledAt = scheduledResponse;
+    renderFacebookHistoryLogCompact();
+    renderFacebookPublisherSummary(campaign.status === "partial" ? "Partial failure" : scheduledResponse ? "Scheduled" : succeeded ? "Published" : "Publishing failed");
     if (succeeded && failed) toast("Published to " + succeeded + " Page(s); " + failed + " failed. Check the log to retry.", "warn");
-    else if (succeeded) toast(payload.scheduledAt ? "Post scheduled." : "Post published successfully.", "success");
-    else { toast(payload.message || "No Page accepted the post.", "error"); return; }
+    else if (succeeded) toast(scheduledResponse ? "Post scheduled." : "Post published successfully.", "success");
+    else toast("No Page accepted the post.", "error");
   } catch (error) {
-    appendFacebookHistory({ status: "failed", label: "Campaign was not sent", detail: error.message, time: new Date().toLocaleTimeString("vi-VN"), results: [] });
+    campaign.status = "failed";
+    campaign.detail = error.message || "Could not send campaign.";
+    renderFacebookHistoryLogCompact();
     renderFacebookPublisherSummary("Publishing failed");
-    toast(error.message || "Could not send campaign.", "error");
+    toast(campaign.detail, "error");
   } finally {
     setFacebookPublishBusy(false);
   }
 }
-
 function connectFacebookPages() {
   window.location.assign("/api/facebook/oauth/start");
 }
