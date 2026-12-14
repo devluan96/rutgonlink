@@ -6012,10 +6012,10 @@ function previewFacebookMedia(file) {
   const preview = document.getElementById("facebookMediaPreview");
   const input = document.getElementById("facebookMediaInput");
   if (!preview || !file) return;
-  if (file.size > 4 * 1024 * 1024) {
+  if (file.type.startsWith("video/") && file.size > 1024 * 1024 * 1024) {
     if (input) input.value = "";
-    preview.innerHTML = "<span>Ảnh/video vượt quá giới hạn 4 MB</span>";
-    toast("Ảnh/video tối đa 4 MB khi đăng qua Vercel.", "error");
+    preview.innerHTML = "<span>Video vượt quá giới hạn 1 GB</span>";
+    toast("Video tối đa 1 GB cho Facebook Publisher.", "error");
     return;
   }
   if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
@@ -6028,9 +6028,20 @@ function previewFacebookMedia(file) {
   preview.innerHTML = file.type.startsWith("video/")
     ? `<video src="${mediaUrl}" controls muted playsinline></video><span>${escapeHtml(file.name)}</span>`
     : `<img src="${mediaUrl}" alt="Xem trước media"><span>${escapeHtml(file.name)}</span>`;
+  facebookPublisherState.pendingRemoteMedia = null;
   renderFacebookPublisherSummary();
 }
 
+async function uploadFacebookVideoToR2(file) {
+  const query = new URLSearchParams({ filename: file.name, content_type: file.type || "video/mp4" });
+  const signatureResponse = await fetch("/api/facebook/media/signature?" + query.toString(), { credentials: "same-origin", cache: "no-store" });
+  const signature = await signatureResponse.json().catch(() => ({}));
+  if (!signatureResponse.ok) throw new Error(signature.message || "Không tạo được phiên upload R2.");
+  if (Number(signature.maxBytes) > 0 && file.size > Number(signature.maxBytes)) throw new Error("Video vượt quá giới hạn 1 GB.");
+  const uploadResponse = await fetch(signature.uploadUrl, { method: "PUT", headers: { "Content-Type": signature.contentType || file.type || "video/mp4" }, body: file });
+  if (!uploadResponse.ok) throw new Error("Không tải được video lên R2.");
+  return { key: signature.key, type: "video", name: file.name, size: file.size };
+}
 function renderFacebookScheduleList() {
   const list = document.getElementById("facebookScheduleList");
   if (!list) return;
@@ -6097,8 +6108,24 @@ async function submitFacebookPublisher() {
   form.append("pageIds", JSON.stringify(selectedPages));
   const file = document.getElementById("facebookMediaInput")?.files?.[0];
   if (file) {
-    if (file.size > 4 * 1024 * 1024) return toast("Media is limited to 4 MB on Vercel.", "error");
-    form.append("media", file);
+    if (file.type.startsWith("video/")) {
+      try {
+        const pending = facebookPublisherState.pendingRemoteMedia;
+        const samePending = pending && pending.name === file.name && pending.size === file.size;
+        setFacebookPublishBusy(true);
+        const remoteMedia = samePending ? pending : await uploadFacebookVideoToR2(file);
+        facebookPublisherState.pendingRemoteMedia = remoteMedia;
+        form.append("mediaKey", remoteMedia.key);
+        form.append("mediaType", remoteMedia.type);
+        form.append("mediaName", remoteMedia.name);
+      } catch (error) {
+        setFacebookPublishBusy(false);
+        return toast(error.message || "Không tải được video lên R2.", "error");
+      }
+    } else {
+      if (file.size > 4 * 1024 * 1024) return toast("Ảnh tối đa 4 MB khi đăng qua Vercel.", "error");
+      form.append("media", file);
+    }
   }
   setFacebookPublishBusy(true);
   try {
