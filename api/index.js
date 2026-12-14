@@ -2267,6 +2267,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
     const remoteMediaKey = String(req.body && req.body.mediaKey || "").trim();
     const remoteMediaType = String(req.body && req.body.mediaType || "").trim().toLowerCase();
+    const cleanupMedia = String(req.body && req.body.cleanupMedia || "true") !== "false";
     if (req.file && remoteMediaKey) return res.status(400).json({ message: "Chỉ được chọn một nguồn media." });
     if (remoteMediaKey && (remoteMediaType !== "video" || !isFacebookPublisherR2KeyForUser(remoteMediaKey, req.currentUser?.id))) return res.status(400).json({ message: "Nguồn video R2 không hợp lệ." });
     const remoteMediaUrl = remoteMediaKey ? buildR2VideoPublicUrl(remoteMediaKey) : "";
@@ -2350,7 +2351,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     const succeeded = results.filter((result) => result.ok).length;
     const failed = results.filter((result) => !result.ok).length;
     let mediaCleaned = false;
-    if (remoteMediaKey && !scheduledPublishTime && succeeded === selected.length) {
+    if (remoteMediaKey && cleanupMedia && !scheduledPublishTime && succeeded === selected.length) {
       try {
         mediaCleaned = await deleteFacebookPublisherR2Object(remoteMediaKey, req.currentUser?.id);
       } catch (cleanupError) {
@@ -9111,7 +9112,7 @@ ${ogImageTag}
     ];
     for (var index = 0; index < launchCandidates.length; index += 1) {
       var directAppLaunchUrl = String(launchCandidates[index] || '').trim();
-      if (directAppLaunchUrl && !/^https?:\/\//i.test(directAppLaunchUrl)) {
+      if (directAppLaunchUrl && !/^https?:\\/\\//i.test(directAppLaunchUrl)) {
         return directAppLaunchUrl;
       }
     }
@@ -9169,7 +9170,7 @@ ${ogImageTag}
     if (!targetUrl || !packageName) return '';
     try {
       var parsed = new URL(targetUrl);
-      var noScheme = targetUrl.replace(/^https?:\/\//i, '');
+      var noScheme = targetUrl.replace(/^https?:\\/\\//i, '');
       var fallback = fallbackUrl || targetUrl;
       return 'intent://' + noScheme +
         '#Intent;scheme=' + parsed.protocol.replace(':', '') +
@@ -13780,7 +13781,7 @@ ${ogImageTag}
 
     if (platform === 'tiktok') {
       var intentUrl = 'intent://' +
-        webUrl.replace(/^https?:\/\//, '') +
+        webUrl.replace(/^https?:\\/\\//, '') +
         '#Intent;scheme=https;package=' + (androidPkg || 'com.ss.android.ugc.trill') +
         ';S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
       updateStatusText('Dang thu mo TikTok tren Android...');
@@ -13798,7 +13799,7 @@ ${ogImageTag}
     }
 
     var intentEscape = 'intent://' +
-      canonical.replace(/^https?:\/\//, '') +
+      canonical.replace(/^https?:\\/\\//, '') +
       '#Intent;scheme=https;package=com.android.chrome' +
       ';S.browser_fallback_url=' + encodeURIComponent(canonical) + ';end';
     emitBridgeDebug('attempt_open_app', { target: intentEscape, branch: 'android_inapp_escape' });
@@ -14826,7 +14827,7 @@ body{overflow-x:hidden}
     if (!targetUrl || !packageName) return '';
     try {
       var parsed = new URL(targetUrl);
-      var noScheme = targetUrl.replace(/^https?:\/\//i, '');
+      var noScheme = targetUrl.replace(/^https?:\\/\\//i, '');
       var fallback = fallbackUrl || targetUrl;
       return 'intent://' + noScheme +
         '#Intent;scheme=' + parsed.protocol.replace(':', '') +
