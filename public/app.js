@@ -5609,13 +5609,33 @@ function renderDashboardCalendar() {
   mount.innerHTML = cells.join("");
 }
 
+const FACEBOOK_HISTORY_STORAGE_KEY = "facebookPublisherHistory:v1";
 const facebookPublisherState = {
   pages: [],
   connected: false,
   initialized: false,
   history: [],
   postsPaging: null,
+  scheduledComments: [],
+  tokenStatus: [],
 };
+
+function loadFacebookLocalHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(FACEBOOK_HISTORY_STORAGE_KEY) || "[]");
+    facebookPublisherState.history = Array.isArray(parsed) ? parsed.slice(0, 30) : [];
+  } catch (_) {
+    facebookPublisherState.history = [];
+  }
+}
+
+function persistFacebookLocalHistory() {
+  try {
+    localStorage.setItem(FACEBOOK_HISTORY_STORAGE_KEY, JSON.stringify(facebookPublisherState.history.slice(0, 30)));
+  } catch (_) {
+    // Storage can be unavailable in private browsing; the in-memory log still works.
+  }
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -5688,6 +5708,7 @@ async function retryFacebookPublish(entryIndex, resultIndex) {
 
 function clearFacebookHistory() {
   facebookPublisherState.history = [];
+  persistFacebookLocalHistory();
   renderFacebookHistoryLogCompact();
   renderFacebookPublisherSummary("Ready");
 }
@@ -5740,7 +5761,10 @@ function switchFacebookPublisherTab(tab) {
   if (postsPanel) postsPanel.hidden = activeTab !== "posts";
   if (logPanel) logPanel.hidden = activeTab !== "log";
   if (activeTab === "posts") void loadFacebookPosts();
-  if (activeTab === "schedule") renderFacebookScheduleList();
+  if (activeTab === "schedule") {
+    renderFacebookScheduleList();
+    void loadFacebookScheduledComments();
+  }
   if (activeTab === "log") renderFacebookHistoryLogCompact();
 }
 
@@ -6047,6 +6071,8 @@ async function loadFacebookPages() {
     renderFacebookPagePicker();
     renderFacebookPostsPageOptions();
     renderFacebookPublisherSummary();
+    void loadFacebookTokenStatus();
+    void loadFacebookScheduledComments();
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = isConnected
@@ -6102,6 +6128,80 @@ async function uploadFacebookVideoToR2(file) {
   if (!uploadResponse.ok) throw new Error("Không tải được video lên R2.");
   return { key: signature.key, type: "video", name: file.name, size: file.size };
 }
+const FACEBOOK_COMMENT_STATUS_LABELS = {
+  pending: "Đang chờ bài được publish",
+  processing: "Worker đang xử lý",
+  posted: "Đã bình luận",
+  failed: "Bình luận lỗi",
+};
+
+function renderFacebookScheduledComments() {
+  const mount = document.getElementById("facebookScheduledCommentsList");
+  if (!mount) return;
+  const jobs = Array.isArray(facebookPublisherState.scheduledComments) ? facebookPublisherState.scheduledComments : [];
+  if (!jobs.length) {
+    mount.innerHTML = '<div class="facebook-history-empty">Chưa có job bình luận tự động.</div>';
+    return;
+  }
+  mount.innerHTML = jobs.map((job) => {
+    const status = String(job.status || "pending");
+    const label = FACEBOOK_COMMENT_STATUS_LABELS[status] || status;
+    const retry = status === "failed"
+      ? '<button type="button" class="facebook-text-button" data-facebook-comment-retry="' + escapeHtml(job.id) + '">Thử lại</button>'
+      : "";
+    const error = job.last_error ? '<small class="facebook-worker-error">' + escapeHtml(job.last_error) + '</small>' : "";
+    return '<div class="facebook-worker-row"><span class="facebook-history-status is-' + escapeHtml(status) + '"></span><div><strong>' + escapeHtml(job.page_name || job.page_id || "Facebook Page") + '</strong><small>' + escapeHtml(job.comment_text || "") + '</small><small>' + escapeHtml(formatFacebookPostDateTime(job.scheduled_for)) + ' · ' + escapeHtml(label) + '</small>' + error + '</div>' + retry + '</div>';
+  }).join("");
+  mount.onclick = (event) => {
+    const button = event.target.closest("[data-facebook-comment-retry]");
+    if (button) void retryFacebookScheduledComment(button.dataset.facebookCommentRetry);
+  };
+}
+
+async function loadFacebookScheduledComments() {
+  const mount = document.getElementById("facebookScheduledCommentsList");
+  if (mount) mount.innerHTML = '<div class="facebook-history-empty">Đang tải trạng thái worker...</div>';
+  try {
+    const response = await fetch("/api/facebook/scheduled-comments?limit=100", { credentials: "same-origin", cache: "no-store" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không tải được trạng thái bình luận.");
+    facebookPublisherState.scheduledComments = Array.isArray(payload.comments) ? payload.comments : [];
+    renderFacebookScheduledComments();
+  } catch (error) {
+    if (mount) mount.innerHTML = '<div class="facebook-history-empty">' + escapeHtml(error.message || "Không tải được trạng thái worker.") + '</div>';
+  }
+}
+
+async function retryFacebookScheduledComment(id) {
+  const response = await fetch("/api/facebook/scheduled-comments/" + encodeURIComponent(id) + "/retry", {
+    method: "POST",
+    credentials: "same-origin",
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return toast(payload.message || "Không thể thử lại comment.", "error");
+  toast("Đã đưa comment về hàng đợi xử lý.", "success");
+  await loadFacebookScheduledComments();
+}
+
+async function loadFacebookTokenStatus() {
+  const warning = document.getElementById("facebookTokenWarning");
+  const warningText = document.getElementById("facebookTokenWarningText");
+  if (!warning) return;
+  try {
+    const response = await fetch("/api/facebook/token-status", { credentials: "same-origin", cache: "no-store" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không kiểm tra được token Facebook.");
+    const invalidPages = (Array.isArray(payload.pages) ? payload.pages : []).filter((page) => page.status !== "valid");
+    warning.hidden = invalidPages.length === 0;
+    if (warningText && invalidPages.length) {
+      warningText.textContent = invalidPages.map((page) => page.name + ": " + (page.error || "Token không hợp lệ.")).join(" · ");
+    }
+  } catch (error) {
+    warning.hidden = false;
+    if (warningText) warningText.textContent = error.message || "Không kiểm tra được token Facebook.";
+  }
+}
+
 function renderFacebookScheduleList() {
   const list = document.getElementById("facebookScheduleList");
   if (!list) return;
@@ -6120,6 +6220,7 @@ function renderFacebookScheduleList() {
 
 function appendFacebookHistory(item) {
   facebookPublisherState.history.unshift(item);
+  persistFacebookLocalHistory();
   renderFacebookHistoryLogCompact();
   renderFacebookScheduleList();
 }
@@ -6132,6 +6233,7 @@ async function deleteFacebookCampaign(index) {
   if (!response.ok) return toast(payload.message || "Không xóa được chiến dịch.", "error");
   toast(payload.message || "Đã xóa chiến dịch.", "success");
   facebookPublisherState.history.splice(index, 1);
+  persistFacebookLocalHistory();
   renderFacebookHistoryLogCompact();
 }
 
@@ -6188,8 +6290,11 @@ async function submitFacebookPublisher() {
     time: new Date().toLocaleTimeString("vi-VN"),
     results: [],
     scheduledAt: null,
+    scheduledCommentQueueCount: 0,
+    scheduledCommentQueueError: null,
   };
   facebookPublisherState.history.unshift(campaign);
+  persistFacebookLocalHistory();
   renderFacebookHistoryLogCompact();
   renderFacebookScheduleList();
 
@@ -6225,8 +6330,11 @@ async function submitFacebookPublisher() {
       succeeded += Number(payload.succeeded ?? results.filter((result) => result.ok).length);
       failed += Number(payload.failed ?? results.filter((result) => !result.ok).length);
       scheduledResponse = payload.scheduledAt || scheduledResponse;
+      campaign.scheduledCommentQueueCount += Number(payload.scheduledCommentQueueCount || 0);
+      campaign.scheduledCommentQueueError = payload.scheduledCommentQueueError || campaign.scheduledCommentQueueError;
       campaign.status = succeeded && failed ? "partial" : succeeded ? "success" : "pending";
       campaign.detail = "\u0110\u00e3 x\u1eed l\u00fd " + campaign.results.length + "/" + selectedPages.length + " Page(s).";
+      persistFacebookLocalHistory();
       renderFacebookHistoryLogCompact();
       renderFacebookPublisherSummary("Publishing " + campaign.results.length + "/" + selectedPages.length);
     }
@@ -6236,6 +6344,7 @@ async function submitFacebookPublisher() {
       ? "\u0110\u00e3 l\u00ean l\u1ecbch " + succeeded + "/" + selectedPages.length + " Page(s)."
       : "\u0110\u00e3 \u0111\u0103ng " + succeeded + "/" + selectedPages.length + " Page(s).";
     campaign.scheduledAt = scheduledResponse;
+    persistFacebookLocalHistory();
     renderFacebookHistoryLogCompact();
     renderFacebookPublisherSummary(campaign.status === "partial" ? "Partial failure" : scheduledResponse ? "Scheduled" : succeeded ? "Published" : "Publishing failed");
     if (succeeded && failed) toast("Published to " + succeeded + " Page(s); " + failed + " failed. Check the log to retry.", "warn");
@@ -6244,6 +6353,7 @@ async function submitFacebookPublisher() {
   } catch (error) {
     campaign.status = "failed";
     campaign.detail = error.message || "Could not send campaign.";
+    persistFacebookLocalHistory();
     renderFacebookHistoryLogCompact();
     renderFacebookPublisherSummary("Publishing failed");
     toast(campaign.detail, "error");
@@ -6263,6 +6373,7 @@ function initFacebookPublisher() {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
   const refreshAfterOAuth = params.has("facebook_connected");
+  loadFacebookLocalHistory();
   if (facebookPublisherState.initialized) {
     if (refreshAfterOAuth) window.setTimeout(() => void loadFacebookPages(), 350);
     return;
@@ -6277,6 +6388,7 @@ function initFacebookPublisher() {
   document.getElementById("facebookMediaInput")?.addEventListener("change", (event) => previewFacebookMedia(event.target.files?.[0]));
   document.getElementById("facebookCommentLink")?.addEventListener("input", () => renderFacebookPublisherSummary());
   document.getElementById("facebookScheduledAt")?.addEventListener("input", () => renderFacebookPublisherSummary());
+  renderFacebookHistoryLogCompact();
   renderFacebookPublisherSummary();
 }
 function navigate(page, el) {

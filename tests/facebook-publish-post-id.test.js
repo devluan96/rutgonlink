@@ -89,3 +89,17 @@ test("Facebook scheduled comment duplicate guard matches exact existing text", (
   assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/a"), true);
   assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/b"), false);
 });
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+test("Facebook Publisher exposes worker status, retry, and token status surfaces", () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, "..", "api", "index.js"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  const appSource = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(apiSource, /\/api\/facebook\/scheduled-comments/);
+  assert.match(apiSource, /\/api\/facebook\/token-status/);
+  assert.match(html, /facebookTokenWarning/);
+  assert.match(appSource, /retryFacebookScheduledComment/);
+  assert.match(appSource, /loadFacebookLocalHistory/);
+});
