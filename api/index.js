@@ -586,17 +586,38 @@ function getFacebookConnection(user) {
 }
 
 async function graphRequest(pathname, options = {}) {
-  const response = await fetch("https://graph.facebook.com/" + FACEBOOK_GRAPH_VERSION + pathname, options);
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload.error) {
-    const apiError = payload.error || {};
-    const error = new Error(apiError.message || "Facebook API error (" + response.status + ")");
-    error.code = apiError.code || response.status;
-    error.fbtraceId = apiError.fbtrace_id || null;
-    error.retryable = ![10, 190, 200, 368].includes(Number(apiError.code));
+  const startedAt = Date.now();
+  const controller = options.signal ? null : new AbortController();
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 45_000) : null;
+  const requestOptions = controller ? { ...options, signal: controller.signal } : options;
+  try {
+    const response = await fetch("https://graph.facebook.com/" + FACEBOOK_GRAPH_VERSION + pathname, requestOptions);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.error) {
+      const apiError = payload.error || {};
+      const error = new Error(apiError.message || "Facebook API error (" + response.status + ")");
+      error.code = apiError.code || response.status;
+      error.fbtraceId = apiError.fbtrace_id || null;
+      error.retryable = ![10, 190, 200, 368].includes(Number(apiError.code));
+      error.httpStatus = response.status;
+      throw error;
+    }
+    return payload;
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      const timeoutError = new Error("Facebook API request timed out after 45 seconds.");
+      timeoutError.code = "FACEBOOK_GRAPH_TIMEOUT";
+      timeoutError.retryable = true;
+      throw timeoutError;
+    }
     throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    console.info("[facebook/graph]", JSON.stringify({
+      path: pathname.split("?")[0],
+      durationMs: Date.now() - startedAt,
+    }));
   }
-  return payload;
 }
 
 function resolveFacebookPublishedPostId(post) {
@@ -2172,6 +2193,7 @@ function handleFacebookMediaUpload(req, res, next) {
   });
 }
 app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
+  const requestStartedAt = Date.now();
   try {
     const connection = getFacebookConnection(req.currentUser);
     if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Facebook is not connected." });
@@ -2235,15 +2257,35 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         }
         results.push({ ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: publishedPost ? publishedPost.is_published === true : null, commentCount: commentLines.length });
       } catch (error) {
+        console.error("[facebook/publish] page failed", JSON.stringify({
+          pageId: page.id,
+          pageName: page.name,
+          durationMs: Date.now() - requestStartedAt,
+          postId: publishedPostId,
+          code: error.code || null,
+          httpStatus: error.httpStatus || null,
+          fbtraceId: error.fbtraceId || null,
+          message: error.message || "Facebook could not process this Page.",
+        }));
         results.push({ ok: false, pageId: page.id, pageName: page.name, postId: publishedPostId, error: error.message || "Facebook could not process this Page.", code: error.code || null, fbtraceId: error.fbtraceId || null, retryable: error.retryable !== false && !publishedPostId });
       }
     }
     const succeeded = results.filter((result) => result.ok).length;
     const failed = results.filter((result) => !result.ok).length;
     const message = scheduledPublishTime ? "Scheduled for " + succeeded + "/" + selected.length + " Pages." : "Published successfully on " + succeeded + "/" + selected.length + " Pages.";
+    console.info("[facebook/publish] complete", JSON.stringify({
+      durationMs: Date.now() - requestStartedAt,
+      succeeded,
+      failed,
+      scheduled: Boolean(scheduledPublishTime),
+    }));
     return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed });
   } catch (error) {
-    console.error("[facebook/publish]", error.message);
+    console.error("[facebook/publish] fatal", JSON.stringify({
+      durationMs: Date.now() - requestStartedAt,
+      code: error.code || null,
+      message: error.message || "Could not publish to Facebook.",
+    }));
     return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Could not publish to Facebook." });
   }
 });
