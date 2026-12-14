@@ -5788,6 +5788,21 @@ function renderFacebookPostsPagination() {
   };
 }
 
+function formatFacebookPostDateTime(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return String(value || "");
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
 function renderFacebookPosts(posts, page) {
   const list = document.getElementById("facebookPostsList");
   if (!list) return;
@@ -5804,7 +5819,7 @@ function renderFacebookPosts(posts, page) {
       ${thumbnail ? `<img class="facebook-post-thumb" src="${escapeHtml(thumbnail)}" alt="" loading="lazy">` : '<div class="facebook-post-thumb facebook-post-thumb-empty" aria-hidden="true">Bài</div>'}
       <div class="facebook-post-row-copy">
         <strong>${escapeHtml(post.message || post.story || "Bài đăng không có nội dung chữ")}</strong>
-        <small>${escapeHtml(post.created_time || "")} · ${escapeHtml(page.name || "Facebook Page")} · ${escapeHtml(viewsLabel)}</small>
+        <small>${escapeHtml(formatFacebookPostDateTime(post.created_time))} · ${escapeHtml(page.name || "Facebook Page")} · ${escapeHtml(viewsLabel)}</small>
       </div>
       <div class="facebook-post-row-actions">
         ${post.permalink_url ? `<a href="${escapeHtml(post.permalink_url)}" target="_blank" rel="noopener noreferrer">Mở</a>` : ""}

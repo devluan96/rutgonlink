@@ -638,21 +638,42 @@ async function mapWithConcurrency(items, concurrency, mapper) {
 
 async function postFacebookCommentsWithRetry(postId, commentLines, pageToken, attempts = 3) {
   let lastError = null;
+  const commentIds = [];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       for (const commentText of commentLines) {
-        await graphRequest("/" + postId + "/comments", {
+        const comment = await graphRequest("/" + postId + "/comments", {
           method: "POST",
           body: new URLSearchParams({ message: commentText, access_token: pageToken }),
         });
+        if (comment?.id) commentIds.push(String(comment.id));
       }
-      return { posted: commentLines.length, error: null };
+      return { posted: commentLines.length, error: null, commentIds };
     } catch (error) {
       lastError = error;
       if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1500));
     }
   }
-  return { posted: 0, error: lastError };
+  return { posted: 0, error: lastError, commentIds };
+}
+
+function buildFacebookScheduledCommentRows({ userId, scheduledFor, commentLines, results }) {
+  const normalizedComments = Array.isArray(commentLines)
+    ? commentLines.map((line) => String(line || "").trim()).filter(Boolean)
+    : [];
+  const normalizedResults = Array.isArray(results) ? results : [];
+  const scheduledIso = new Date(scheduledFor).toISOString();
+  return normalizedResults.flatMap((result) => {
+    if (!result?.ok || !result.postId || !normalizedComments.length) return [];
+    return normalizedComments.map((commentText) => ({
+      user_id: Number(userId),
+      page_id: String(result.pageId || ""),
+      page_name: String(result.pageName || ""),
+      post_id: String(result.postId),
+      comment_text: commentText,
+      scheduled_for: scheduledIso,
+    }));
+  });
 }
 
 function resolveFacebookPublishedPostId(post) {
@@ -2324,7 +2345,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
       const minMs = Date.now() + 10 * 60 * 1000;
       const maxMs = Date.now() + 75 * 24 * 60 * 60 * 1000;
       if (!Number.isFinite(scheduledMs) || scheduledMs < minMs || scheduledMs > maxMs) return res.status(400).json({ message: "Scheduled time must be between 10 minutes and 75 days from now." });
-      if (commentLinks.length) return res.status(400).json({ message: "Scheduled posts cannot receive comments immediately." });
+
       scheduledPublishTime = String(Math.floor(scheduledMs / 1000));
     }
     if (!content) return res.status(400).json({ message: "Post content is required." });
@@ -2396,6 +2417,24 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     });
     const succeeded = results.filter((result) => result.ok).length;
     const failed = results.filter((result) => !result.ok).length;
+    let scheduledCommentQueueCount = 0;
+    let scheduledCommentQueueError = null;
+    if (scheduledPublishTime && commentLinks.length) {
+      try {
+        const database = await getDb();
+        const queueRows = buildFacebookScheduledCommentRows({
+          userId: req.currentUser.id,
+          scheduledFor: new Date(Number(scheduledPublishTime) * 1000).toISOString(),
+          commentLines,
+          results,
+        });
+        const queued = await database.createFacebookScheduledComments(queueRows);
+        scheduledCommentQueueCount = queued.length;
+      } catch (queueError) {
+        scheduledCommentQueueError = queueError.message || "Could not queue scheduled comments.";
+        console.error("[facebook/publish] scheduled comment queue failed", scheduledCommentQueueError);
+      }
+    }
     let mediaCleaned = false;
     if (remoteMediaKey && cleanupMedia && !scheduledPublishTime && succeeded === selected.length) {
       try {
@@ -2404,14 +2443,16 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
         console.error("[facebook/publish] R2 cleanup failed", cleanupError.message);
       }
     }
-    const message = scheduledPublishTime ? "Scheduled for " + succeeded + "/" + selected.length + " Pages." : "Published successfully on " + succeeded + "/" + selected.length + " Pages.";
+    const message = scheduledPublishTime
+      ? "Scheduled for " + succeeded + "/" + selected.length + " Pages." + (scheduledCommentQueueError ? " Comment queue warning." : "")
+      : "Published successfully on " + succeeded + "/" + selected.length + " Pages.";
     console.info("[facebook/publish] complete", JSON.stringify({
       durationMs: Date.now() - requestStartedAt,
       succeeded,
       failed,
       scheduled: Boolean(scheduledPublishTime),
     }));
-    return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed, mediaCleaned });
+    return res.status(succeeded ? 200 : 502).json({ message, scheduledAt: scheduledAt || null, results, succeeded, failed, mediaCleaned, scheduledCommentQueueCount, scheduledCommentQueueError });
   } catch (error) {
     console.error("[facebook/publish] fatal", JSON.stringify({
       durationMs: Date.now() - requestStartedAt,
@@ -2421,6 +2462,72 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
     return res.status(502).json({ code: "FACEBOOK_PUBLISH_FAILED", message: error.message || "Could not publish to Facebook." });
   }
 });
+async function processFacebookScheduledComment(database, job) {
+  const claimed = await database.claimFacebookScheduledComment(job.id);
+  if (!claimed) return { status: "skipped" };
+  const user = await database.getUserById(job.user_id);
+  const { page } = getFacebookPageForUser(user, job.page_id);
+  if (!page) throw new Error("Facebook Page is no longer connected.");
+  const pageToken = getFacebookPageToken(page);
+  const post = await graphRequest("/" + encodeURIComponent(job.post_id) + "?fields=id,is_published,is_hidden&access_token=" + encodeURIComponent(pageToken));
+  if (post.is_published !== true || post.is_hidden === true) {
+    await database.updateFacebookScheduledComment(job.id, {
+      status: "pending",
+      last_error: "Facebook has not published this scheduled post yet.",
+      processing_started_at: null,
+    });
+    return { status: "deferred" };
+  }
+  const result = await postFacebookCommentsWithRetry(job.post_id, [job.comment_text], pageToken);
+  if (result.error) throw result.error;
+  await database.updateFacebookScheduledComment(job.id, {
+    status: "posted",
+    last_error: null,
+    posted_comment_id: result.commentIds?.[0] || null,
+    posted_at: new Date().toISOString(),
+    processing_started_at: null,
+  });
+  return { status: "posted" };
+}
+
+app.get("/api/cron/facebook-scheduled-comments", async (req, res) => {
+  const cronSecret = String(process.env.CRON_SECRET || "").trim();
+  const authorization = String(req.headers.authorization || "");
+  if (!cronSecret || authorization !== "Bearer " + cronSecret) {
+    return res.status(401).json({ message: "Unauthorized." });
+  }
+  try {
+    const database = await getDb();
+    const jobs = await database.listDueFacebookScheduledComments(new Date().toISOString(), 100);
+    const summary = { scanned: jobs.length, posted: 0, deferred: 0, failed: 0, skipped: 0 };
+    for (const job of jobs) {
+      try {
+        const result = await processFacebookScheduledComment(database, job);
+        summary[result.status] = (summary[result.status] || 0) + 1;
+      } catch (error) {
+        const shouldFail = Number(job.attempts || 0) >= 10;
+        await database.updateFacebookScheduledComment(job.id, {
+          status: shouldFail ? "failed" : "pending",
+          last_error: error.message || "Could not post scheduled comment.",
+          processing_started_at: null,
+        });
+        summary.failed += 1;
+        console.error("[facebook/cron] scheduled comment failed", JSON.stringify({
+          id: job.id,
+          pageId: job.page_id,
+          postId: job.post_id,
+          attempts: job.attempts,
+          message: error.message,
+        }));
+      }
+    }
+    return res.json({ ok: true, ...summary });
+  } catch (error) {
+    console.error("[facebook/cron] fatal", error);
+    return res.status(500).json({ message: "Could not process scheduled comments." });
+  }
+});
+
 const videoUploadMw = multer({
   storage: VIDEO_REMOTE_UPLOAD_OK
     ? memStorage
@@ -15114,6 +15221,7 @@ module.exports.__testUtils = {
   isFacebookPublisherR2KeyForUser,
   isFacebookPublicFeedPost,
   extractFacebookPostMediaViews,
+  buildFacebookScheduledCommentRows,
 };
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;

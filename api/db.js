@@ -690,6 +690,107 @@ async function init() {
   // Xem file supabase/schema.sql để tạo bảng
 
   return {
+    async createFacebookScheduledComments(rows = []) {
+      const payload = Array.isArray(rows)
+        ? rows
+            .map((row) => ({
+              user_id: Number(row?.user_id),
+              page_id: String(row?.page_id || '').trim(),
+              page_name: String(row?.page_name || '').trim() || null,
+              post_id: String(row?.post_id || '').trim(),
+              comment_text: String(row?.comment_text || '').trim(),
+              scheduled_for: String(row?.scheduled_for || '').trim(),
+            }))
+            .filter(
+              (row) =>
+                Number.isInteger(row.user_id) &&
+                row.user_id > 0 &&
+                row.page_id &&
+                row.post_id &&
+                row.comment_text &&
+                row.scheduled_for,
+            )
+        : [];
+      if (!payload.length) return [];
+      const { data, error } = await sb
+        .from('facebook_scheduled_comments')
+        .insert(payload)
+        .select();
+      if (isMissingRelationError(error, 'facebook_scheduled_comments')) {
+        throw new Error(
+          'DB schema is missing facebook_scheduled_comments. Run migration 20261214_add_facebook_scheduled_comments.sql.',
+        );
+      }
+      check(error, 'facebook_scheduled_comment');
+      return data || [];
+    },
+
+    async listDueFacebookScheduledComments(now = new Date().toISOString(), limit = 100) {
+      const { data, error } = await sb
+        .from('facebook_scheduled_comments')
+        .select('*')
+        .eq('status', 'pending')
+        .lte('scheduled_for', now)
+        .order('scheduled_for', { ascending: true })
+        .limit(Math.min(Math.max(Number(limit) || 1, 1), 100));
+      if (isMissingRelationError(error, 'facebook_scheduled_comments')) return [];
+      check(error, 'facebook_scheduled_comments_due');
+      return data || [];
+    },
+
+    async claimFacebookScheduledComment(id, now = new Date().toISOString()) {
+      const safeId = Number(id);
+      if (!Number.isInteger(safeId) || safeId <= 0) return null;
+      const { data: current, error: readError } = await sb
+        .from('facebook_scheduled_comments')
+        .select('id,attempts,status')
+        .eq('id', safeId)
+        .eq('status', 'pending')
+        .maybeSingle();
+      check(readError, 'facebook_scheduled_comment_claim_read');
+      if (!current) return null;
+      const { data, error } = await sb
+        .from('facebook_scheduled_comments')
+        .update({
+          status: 'processing',
+          attempts: Number(current.attempts || 0) + 1,
+          processing_started_at: now,
+        })
+        .eq('id', safeId)
+        .eq('status', 'pending')
+        .select()
+        .maybeSingle();
+      check(error, 'facebook_scheduled_comment_claim');
+      return data || null;
+    },
+
+    async updateFacebookScheduledComment(id, fields = {}) {
+      const safeId = Number(id);
+      if (!Number.isInteger(safeId) || safeId <= 0) return null;
+      const allowed = [
+        'status',
+        'last_error',
+        'posted_comment_id',
+        'posted_at',
+        'processing_started_at',
+      ];
+      const updates = {};
+      for (const key of allowed) {
+        if (Object.prototype.hasOwnProperty.call(fields, key)) {
+          updates[key] = fields[key] ?? null;
+        }
+      }
+      if (!Object.keys(updates).length) return null;
+      const { data, error } = await sb
+        .from('facebook_scheduled_comments')
+        .update(updates)
+        .eq('id', safeId)
+        .select()
+        .maybeSingle();
+      check(error, 'facebook_scheduled_comment_update');
+      return data || null;
+    },
+
     // ── Users ──────────────────────────────────────────────────────────
     async createUser(email, hashedPwd, name, role = 'user') {
       const { data, error } = await sb
