@@ -2751,9 +2751,9 @@
 
       /* Embedded Creation Studio v14 */
       body.embed-mode {
-        --studio-accent: #6847e8;
-        --studio-accent-strong: #5634cf;
-        --studio-accent-soft: rgba(104, 71, 232, 0.1);
+        --studio-accent: #2563eb;
+        --studio-accent-strong: #1d4ed8;
+        --studio-accent-soft: rgba(37, 99, 235, 0.1);
         --studio-paper: #ffffff;
         --studio-soft: #f7f7fb;
         --studio-line: #e4e3ec;
@@ -4208,6 +4208,7 @@
         const LAB_DEBUG_STORAGE_KEY = "rutgonlink-lab-debug";
         const APP_LANGUAGE_STORAGE_KEY = "rutgonlink-lang";
         const APP_THEME_STORAGE_KEY = "rutgonlink-theme";
+        const APP_ACCENT_STORAGE_KEY = "rutgonlink-accent";
         const LAB_SHARED_SETTINGS_STORAGE_KEY =
           "rutgonlink-lab-shared-settings-v1";
         const pageParams = new URLSearchParams(window.location.search);
@@ -4248,6 +4249,30 @@
           return nextTheme;
         };
         applyAppTheme(localStorage.getItem(APP_THEME_STORAGE_KEY));
+        const applyAppAccent = (accentValue) => {
+          const isDark = document.documentElement.dataset.theme === "dark";
+          const palettes = {
+            cobalt: ["#2563eb", "#1d4ed8", "rgba(37, 99, 235, 0.1)"],
+            teal: ["#0f766e", "#115e59", "rgba(15, 118, 110, 0.1)"],
+            violet: ["#7c3aed", "#6d28d9", "rgba(124, 58, 237, 0.1)"],
+            coral: ["#e25555", "#c2414d", "rgba(226, 85, 85, 0.1)"],
+            lime: ["#65a30d", "#4d7c0f", "rgba(101, 163, 13, 0.1)"],
+            amber: ["#d97706", "#b45309", "rgba(217, 119, 6, 0.1)"],
+          };
+          const darkPalettes = {
+            cobalt: ["#60a5fa", "#3b82f6", "rgba(96, 165, 250, 0.12)"],
+            teal: ["#2dd4bf", "#14b8a6", "rgba(45, 212, 191, 0.12)"],
+            violet: ["#a78bfa", "#8b5cf6", "rgba(167, 139, 250, 0.12)"],
+            coral: ["#fb7185", "#f43f5e", "rgba(251, 113, 133, 0.12)"],
+            lime: ["#a3e635", "#84cc16", "rgba(163, 230, 53, 0.12)"],
+            amber: ["#fbbf24", "#f59e0b", "rgba(251, 191, 36, 0.12)"],
+          };
+          const [base, strong, soft] = (isDark ? darkPalettes : palettes)[accentValue] || palettes.cobalt;
+          document.body.style.setProperty("--studio-accent", base);
+          document.body.style.setProperty("--studio-accent-strong", strong);
+          document.body.style.setProperty("--studio-accent-soft", soft);
+        };
+        applyAppAccent(localStorage.getItem(APP_ACCENT_STORAGE_KEY) || "cobalt");
 
         const newId = () =>
           typeof crypto !== "undefined" && crypto.randomUUID
@@ -9947,7 +9972,12 @@
           }
           if (event.key === APP_THEME_STORAGE_KEY) {
             applyAppTheme(event.newValue);
+            applyAppAccent(localStorage.getItem(APP_ACCENT_STORAGE_KEY) || "cobalt");
             renderPreviewShell();
+            return;
+          }
+          if (event.key === APP_ACCENT_STORAGE_KEY) {
+            applyAppAccent(event.newValue || "cobalt");
             return;
           }
           if (event.key === LAB_SHARED_SETTINGS_STORAGE_KEY) {
