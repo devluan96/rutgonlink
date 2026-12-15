@@ -89,3 +89,41 @@ test("Facebook scheduled comment duplicate guard matches exact existing text", (
   assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/a"), true);
   assert.equal(__testUtils.hasFacebookCommentWithText([{ id: "1", message: "https://example.com/a" }], "https://example.com/b"), false);
 });
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+test("Facebook Publisher exposes worker status, retry, and token status surfaces", () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, "..", "api", "index.js"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  const appSource = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(apiSource, /\/api\/facebook\/scheduled-comments/);
+  assert.match(apiSource, /\/api\/facebook\/token-status/);
+  assert.match(html, /facebookTokenWarning/);
+  assert.match(appSource, /retryFacebookScheduledComment/);
+  assert.match(appSource, /loadFacebookLocalHistory/);
+});
+
+test("Facebook Publisher requires a review before multi-Page publishing and warns about duplicates", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  const appSource = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(html, /facebookPublishReviewModal/);
+  assert.match(appSource, /Page cần kết nối lại Facebook/);
+  assert.match(appSource, /showFacebookPublishReview/);
+  assert.match(appSource, /findFacebookPublisherDuplicates/);
+  assert.match(html, /facebookPublishReviewConfirm/);
+  assert.match(html, /facebookReviewPreview/);
+  assert.doesNotMatch(html, /facebookPublishReviewContent/);
+  assert.doesNotMatch(html, /facebookPublishReviewComments/);
+  assert.doesNotMatch(html, /facebookPublishReviewPages/);
+  assert.doesNotMatch(appSource, /facebookPublishReviewPages/);
+  assert.doesNotMatch(appSource, /facebookPublishReviewContent|facebookPublishReviewComments/);
+  assert.doesNotMatch(html, /facebook-live-preview-card/);
+  assert.match(html, /facebook-live-preview-action/);
+  assert.match(html, /aria-label="Thích bài viết"/);
+  assert.match(appSource, /renderFacebookReviewPreview/);
+  assert.match(appSource, /is-warning/);
+  assert.match(html, /facebookSummaryStatus/);
+  assert.match(html, /facebookComposeIdentity/);
+  assert.match(html, /facebookComposeToolbar/);
+});

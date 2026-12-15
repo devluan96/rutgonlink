@@ -262,7 +262,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261214-facebook-publisher-v52" />
+    <link rel="stylesheet" href="/app.css?v=20261215-facebook-publisher-v69" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -803,17 +803,6 @@
             Phân tích
           </button>
         </nav>
-        <div class="tb-search">
-          <input
-            type="text"
-            id="tbSearch"
-            aria-label="Tìm liên kết"
-            placeholder="Tìm link... (Ctrl+K)"
-            autocomplete="off"
-            oninput="onSearch(this.value)"
-          />
-          <span class="kbd2">Ctrl K</span>
-        </div>
         <div class="tb-right">
           <button class="tb-create-btn" type="button" onclick="navigate('create')">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1105,7 +1094,7 @@
               </svg>
               <span class="slabel">Tạo</span>
             </button>
-            <button class="sitem" id="facebookPublisherNavItem" type="button" hidden aria-label="Facebook" onclick="navigate('facebook', this)">
+            <button class="sitem" id="facebookPublisherNavItem" type="button" hidden aria-label="Facebook" data-mobile-tab="facebook" onclick="navigate('facebook', this)">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M15 3h4v4h-4v3h4v4h-4v7h-4v-7H8v-4h3V7a4 4 0 0 1 4-4Z"></path>
               </svg>
@@ -1519,6 +1508,11 @@
                 </div>
                 <div class="facebook-connection-status" id="facebookConnectionStatus"><span class="facebook-status-dot"></span>Chưa kết nối Facebook</div>
               </header>
+              <div id="facebookTokenWarning" class="facebook-token-warning" hidden role="status">
+                <strong>Cần kết nối lại Facebook</strong>
+                <span id="facebookTokenWarningText">Một hoặc nhiều Page không còn quyền truy cập.</span>
+                <button type="button" class="facebook-text-button" onclick="connectFacebookPages()">Kết nối lại</button>
+              </div>
               <nav class="facebook-publisher-tabs" aria-label="Facebook Publisher tabs">
                 <button type="button" class="facebook-publisher-tab is-active" data-facebook-tab="compose" onclick="switchFacebookPublisherTab('compose')">Soạn bài</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="schedule" onclick="switchFacebookPublisherTab('schedule')">Lịch đăng</button>
@@ -1536,14 +1530,20 @@
               </section>
               <section id="facebookComposePanel" class="facebook-publisher-grid" aria-label="Facebook Publisher">
                 <div class="facebook-publisher-main">
-                  <div class="facebook-publisher-card">
-                    <div class="facebook-card-head"><div><span class="facebook-step">01</span><h2>Nội dung bài đăng</h2></div><span class="facebook-card-note">Bài viết mới</span></div>
-                    <label class="facebook-field-label" for="facebookPostContent">Nội dung</label>
-                    <textarea id="facebookPostContent" class="facebook-textarea" rows="8" maxlength="63206" placeholder="Viết nội dung muốn đăng lên các Page..."></textarea>
-                    <div class="facebook-compose-meta"><span>Ảnh/video sẽ xuất hiện trong cùng chiến dịch.</span><span id="facebookContentCount">0/63206</span></div>
-                    <div class="facebook-upload-grid">
-                      <label class="facebook-upload-box" for="facebookMediaInput"><span class="facebook-upload-icon">+</span><strong>Thêm ảnh hoặc video</strong><small>PNG, JPG, MP4</small><input id="facebookMediaInput" type="file" accept="image/*,video/*" hidden></label>
-                      <div class="facebook-media-preview" id="facebookMediaPreview"><span>Chưa chọn media</span></div>
+                  <div class="facebook-publisher-card facebook-compose-card">
+                    <div class="facebook-compose-identity" id="facebookComposeIdentity">
+                      <span class="facebook-compose-avatar" id="facebookComposeAvatar">P</span>
+                      <div><strong id="facebookComposePage">Facebook Page</strong><small><span>Công khai</span> · Bài viết mới</small></div>
+                    </div>
+                    <textarea id="facebookPostContent" class="facebook-textarea facebook-compose-textarea" rows="4" maxlength="63206" placeholder="Bạn đang nghĩ gì?"></textarea>
+                    <div class="facebook-compose-meta"><span>Ảnh/video sẽ xuất hiện trong bài viết.</span><span id="facebookContentCount">0/63206</span></div>
+                    <div class="facebook-media-preview facebook-compose-media" id="facebookMediaPreview"><span>Ảnh hoặc video sẽ hiển thị ở đây</span></div>
+                    <div class="facebook-compose-toolbar" id="facebookComposeToolbar">
+                      <strong>Thêm vào bài viết của bạn</strong>
+                      <label class="facebook-compose-tool" for="facebookMediaInput" title="Thêm ảnh hoặc video">▣<span>Ảnh/video</span><input id="facebookMediaInput" type="file" accept="image/*,video/*" hidden></label>
+                      <button type="button" class="facebook-compose-tool" title="Thêm cảm xúc" onclick="document.getElementById('facebookPostContent')?.focus()">☺<span>Cảm xúc</span></button>
+                      <button type="button" class="facebook-compose-tool" title="Check in">⌖<span>Vị trí</span></button>
+                      <span class="facebook-compose-more">•••</span>
                     </div>
                   </div>
                   <div class="facebook-publisher-card">
@@ -1563,8 +1563,7 @@ https://link-2.com"></textarea>
                     <p class="facebook-help">Chọn tất cả Page hoặc bỏ chọn những Page chưa muốn đăng.</p>
                     <label class="facebook-page-select-all"><input id="facebookPageSelectAll" type="checkbox" checked onchange="toggleAllFacebookPages(this.checked)"><span>Chọn tất cả Page</span></label>
                     <div id="facebookPagePicker" class="facebook-page-picker"><div class="facebook-page-empty"><strong>Chưa có Page nào</strong><span>Kết nối Facebook để tải danh sách Fanpage.</span></div></div>
-                  </div>
-                  <div class="facebook-publisher-card facebook-publish-action-card">
+                  </div><div class="facebook-publisher-card facebook-publish-action-card">
                     <div class="facebook-ready-mark">◎</div><h2>Sẵn sàng phát hành?</h2>
                     <p id="facebookPublisherHint">Kết nối Facebook và chọn ít nhất một Page để bắt đầu.</p>
                     <button type="button" class="facebook-primary-button" id="facebookPublishButton" onclick="submitFacebookPublisher()">Đăng lên Page đã chọn</button>
@@ -3159,6 +3158,30 @@ https://link-2.com"></textarea>
       </div>
     </div>
 
+    <div class="modal-backdrop hidden" id="facebookPublishReviewModal" onclick="if (event.target === this) closeFacebookPublishReview(false);">
+      <div class="modal facebook-publish-review-modal" role="dialog" aria-modal="true" aria-labelledby="facebookPublishReviewTitle">
+        <div class="modal-head">
+          <h3 id="facebookPublishReviewTitle">Kiểm tra trước khi đăng</h3>
+          <button class="modal-close" type="button" aria-label="Đóng" onclick="closeFacebookPublishReview(false)">&times;</button>
+        </div>
+        <div class="facebook-publish-review-body">
+          <div id="facebookPublishReviewWarnings" class="facebook-review-warnings" hidden></div>          <div class="facebook-review-preview-shell">
+            <span class="facebook-review-preview-label">Xem trước bài viết</span>
+            <div class="facebook-live-preview" id="facebookReviewPreview">
+              <div class="facebook-live-preview-head"><span class="facebook-live-avatar" id="facebookReviewPreviewAvatar">P</span><div><strong id="facebookReviewPreviewPage">Facebook Page</strong><small>Đăng ngay · Công khai</small></div></div>
+              <div id="facebookReviewPreviewContent" class="facebook-live-preview-content">Nội dung bài viết sẽ hiển thị ở đây.</div>
+              <div id="facebookReviewPreviewMedia" class="facebook-live-preview-media" hidden></div>
+              <div class="facebook-live-preview-actions" role="group" aria-label="Thao tác bài viết"><button type="button" class="facebook-live-preview-action" aria-label="Thích bài viết" disabled><span aria-hidden="true">♡</span><span>Thích</span></button><button type="button" class="facebook-live-preview-action" disabled><span aria-hidden="true">◯</span><span>Bình luận</span></button><button type="button" class="facebook-live-preview-action" disabled><span aria-hidden="true">↗</span><span>Chia sẻ</span></button></div>
+              <div id="facebookReviewPreviewComments" class="facebook-live-preview-comments"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" type="button" onclick="closeFacebookPublishReview(false)">Quay lại chỉnh sửa</button>
+          <button class="btn-save" type="button" id="facebookPublishReviewConfirm" onclick="closeFacebookPublishReview(true)">Xác nhận đăng</button>
+        </div>
+      </div>
+    </div>
     <div class="modal-backdrop hidden" id="facebookPostEditModal" onclick="if (event.target === this) closeFacebookPostEditModal();">
       <div class="modal facebook-post-edit-modal" role="dialog" aria-modal="true" aria-labelledby="facebookPostEditTitle">
         <div class="modal-head">
@@ -3524,7 +3547,7 @@ https://link-2.com"></textarea>
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261214-facebook-publisher-v53"></script>
+    <script src="/app.js?v=20261215-facebook-publisher-v66"></script>
   </body>
 </html>
 

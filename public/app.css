@@ -12795,7 +12795,7 @@ html[data-theme="dark"] #page-links .links-actions-grid .link-copy-primary {
 
   #appScreen .sidebar .snav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     width: 100%;
     height: 100%;
@@ -12868,7 +12868,8 @@ html[data-theme="dark"] #page-links .links-actions-grid .link-copy-primary {
   #appScreen .sidebar .sitem[data-mobile-tab="links"] { order: 2; }
   #appScreen .sidebar .sitem[data-mobile-tab="create"] { order: 3; }
   #appScreen .sidebar .sitem[data-mobile-tab="stats"] { order: 4; }
-  #appScreen .sidebar .sitem[data-mobile-tab="qr"] { order: 5; }
+  #appScreen .sidebar .sitem[data-mobile-tab="facebook"] { order: 5; }
+  #appScreen .sidebar .sitem[data-mobile-tab="qr"] { order: 6; }
 
   #appScreen .sidebar .sitem[data-mobile-tab="create"] {
     color: #f8f7ff;
@@ -15172,7 +15173,7 @@ html[data-theme="light"] #page-create .create-studio-head:hover,
   top: 8px;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 5px;
@@ -20485,7 +20486,6 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-history-status { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 .facebook-history-status.is-success { background: var(--success); }
 @media (max-width: 900px) {
-  #facebookPublisherNavItem { display: none; }
   .facebook-publisher-head, .facebook-publisher-grid { grid-template-columns: 1fr; display: grid; }
   .facebook-connection-status { justify-self: start; }
 }
@@ -20605,4 +20605,142 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
   .facebook-log-tab-panel .facebook-log-result-copy span { white-space: normal; }
   .facebook-log-tab-panel .facebook-log-result-status { grid-column: 2; grid-row: 1; }
   .facebook-log-tab-panel .facebook-log-result-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+.facebook-token-warning { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 12px 0; padding: 11px 14px; border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--danger) 8%, var(--bg2)); font-size: 12px; }
+.facebook-token-warning span { color: var(--text2); }
+.facebook-worker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text); font-size: 12px; }
+.facebook-worker-row { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
+.facebook-worker-row > div { display: grid; gap: 3px; min-width: 0; }
+.facebook-worker-row strong { color: var(--text); font-size: 12px; }
+.facebook-worker-row small { overflow: hidden; color: var(--text3); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.facebook-worker-error { color: var(--danger) !important; white-space: normal !important; }
+.facebook-history-status.is-pending { background: var(--warning); }
+.facebook-history-status.is-processing { background: var(--accent); }
+.facebook-history-status.is-posted { background: var(--success); }
+.facebook-history-status.is-failed { background: var(--danger); }
+@media (max-width: 680px) { .facebook-token-warning { grid-template-columns: 1fr; } }
+
+.facebook-publish-review-modal { width: min(680px, calc(100vw - 32px)); }
+.facebook-publish-review-body { display: grid; gap: 14px; }
+.facebook-review-block { display: grid; gap: 6px; }
+.facebook-review-block > span { color: var(--text3); font-size: 11px; font-weight: 800; }
+.facebook-review-content, .facebook-review-list, .facebook-review-pages { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg3); color: var(--text); font-size: 12px; line-height: 1.5; }
+.facebook-review-list, .facebook-review-pages { display: grid; gap: 5px; }
+.facebook-review-pages { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.facebook-review-pages small { grid-column: 1 / -1; color: var(--text3); }
+.facebook-review-warnings { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--warning) 10%, var(--bg2)); color: var(--text); font-size: 12px; }
+.facebook-review-warnings ul { margin: 6px 0 0 18px; padding: 0; }
+.facebook-live-preview-card { background: var(--bg3); }
+.facebook-live-preview { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg1); }
+.facebook-live-preview-head { display: flex; align-items: center; gap: 9px; padding: 11px 12px 8px; }
+.facebook-live-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-surface); color: var(--accent-strong); font-size: 12px; font-weight: 800; }
+.facebook-live-preview-head div { display: grid; gap: 2px; min-width: 0; }
+.facebook-live-preview-head strong { overflow: hidden; color: var(--text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.facebook-live-preview-head small { color: var(--text3); font-size: 9px; }
+.facebook-live-preview-content { padding: 5px 12px 10px; color: var(--text); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.facebook-live-preview-media img, .facebook-live-preview-media video { display: block; width: 100%; max-height: 220px; object-fit: cover; background: var(--bg2); }
+.facebook-live-preview-actions { display: flex; justify-content: space-around; padding: 8px 10px; border-top: 1px solid var(--border); color: var(--text3); font-size: 10px; font-weight: 700; }
+.facebook-live-preview-comments { display: grid; gap: 6px; padding: 8px 12px 11px; border-top: 1px solid var(--border); }
+.facebook-live-preview-comments > div { display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; background: var(--bg3); }
+.facebook-live-preview-comments strong { color: var(--text); font-size: 10px; }
+.facebook-live-preview-comments span { color: var(--text2); font-size: 10px; overflow-wrap: anywhere; }
+.facebook-live-preview-comments > span { color: var(--text3); font-size: 10px; }
+.facebook-compose-card { padding: 18px; }
+.facebook-compose-identity { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.facebook-compose-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-surface); color: var(--accent-strong); font-size: 15px; font-weight: 800; }
+.facebook-compose-identity div { display: grid; gap: 3px; }
+.facebook-compose-identity strong { color: var(--text); font-size: 13px; }
+.facebook-compose-identity small { color: var(--text3); font-size: 10px; }
+.facebook-compose-identity small span { color: var(--text2); font-weight: 700; }
+.facebook-compose-textarea { min-height: 94px; border: 0; padding: 8px 0; background: transparent; box-shadow: none; font-size: 16px; }
+.facebook-compose-textarea:focus { border: 0; box-shadow: none; }
+.facebook-compose-media { min-height: 0; margin-top: 10px; border-style: solid; border-color: var(--border); background: var(--bg2); }
+.facebook-compose-media:has(img), .facebook-compose-media:has(video) { padding: 0; }
+.facebook-compose-media img, .facebook-compose-media video { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 10px; }
+.facebook-compose-toolbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 0 0; border-top: 1px solid var(--border); color: var(--text3); }
+.facebook-compose-toolbar > strong { flex: 1; color: var(--text2); font-size: 11px; }
+.facebook-compose-tool { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--accent-strong); cursor: pointer; font-size: 18px; font-weight: 700; }
+.facebook-compose-tool span { display: none; }
+.facebook-compose-more { color: var(--text3); font-size: 16px; letter-spacing: 2px; }
+/* Facebook Publisher preview: vertical post layout with readable actions */
+.facebook-live-preview-card { padding: 16px; }
+.facebook-live-preview { width: min(100%, 460px); margin: 0 auto; border-radius: 14px; }
+.facebook-live-preview-head { padding: 14px 14px 10px; }
+.facebook-live-avatar { width: 38px; height: 38px; font-size: 14px; }
+.facebook-live-preview-head strong { font-size: 13px; }
+.facebook-live-preview-head small { font-size: 10px; }
+.facebook-live-preview-content { min-height: 54px; padding: 8px 14px 12px; font-size: 14px; line-height: 1.5; }
+.facebook-live-preview-media img, .facebook-live-preview-media video { max-height: none; aspect-ratio: 4 / 3; object-fit: cover; }
+.facebook-live-preview-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 6px 8px; }
+.facebook-live-preview-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); font: 700 12px/1.2 inherit; cursor: default; }
+.facebook-live-preview-action span:first-child { color: var(--text3); font-size: 15px; line-height: 1; }
+.facebook-live-preview-action:disabled { opacity: 1; }
+.facebook-live-preview-comments { padding: 10px 14px 14px; }
+.facebook-live-preview-comments > div { padding: 8px 10px; }
+.facebook-live-preview-comments strong, .facebook-live-preview-comments span { font-size: 11px; }
+@media (max-width: 560px) {
+  .facebook-live-preview-card { padding: 12px; }
+  .facebook-live-preview-action { min-height: 40px; font-size: 11px; }
+}
+/* Facebook-like composer proportions */
+.facebook-publisher-main > .facebook-compose-card { width: 100%; box-sizing: border-box; }
+.facebook-compose-toolbar { flex-wrap: wrap; gap: 8px; }
+.facebook-compose-toolbar > strong { min-width: 100%; }
+.facebook-compose-tool { min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); font-size: 16px; }
+.facebook-compose-tool span { display: inline; color: var(--text2); font-size: 11px; font-weight: 700; }
+.facebook-compose-more { min-height: 40px; display: inline-flex; align-items: center; padding: 0 8px; }
+.facebook-compose-media img, .facebook-compose-media video { aspect-ratio: 4 / 3; max-height: none; object-fit: cover; }
+@media (max-width: 900px) {
+  .facebook-publisher-main > .facebook-compose-card { width: 100%; }
+}
+.facebook-review-preview-shell { display: grid; gap: 8px; }
+.facebook-review-preview-label { color: var(--text3); font-size: 11px; font-weight: 800; }
+.facebook-review-preview-shell .facebook-live-preview { width: min(100%, 500px); margin-inline: auto; }
+.facebook-token-warning span { min-width: 0; overflow-wrap: anywhere; }
+/* Keep the composer media preview compact without stretching the source */
+.facebook-compose-media img, .facebook-compose-media video { width: 100%; max-height: 300px; aspect-ratio: auto; object-fit: contain; object-position: center; background: var(--bg2); }
+@media (max-width: 640px) {
+  .facebook-compose-media img, .facebook-compose-media video { max-height: 240px; }
+}
+/* Facebook Publisher status colors */
+.toast.success { border-color: color-mix(in srgb, var(--success) 42%, var(--border)); color: var(--success); }
+.toast.error { border-color: color-mix(in srgb, var(--danger) 42%, var(--border)); color: var(--danger); }
+.toast.warning { border-color: color-mix(in srgb, var(--warning) 42%, var(--border)); color: var(--warning); }
+.facebook-summary-metric.is-status strong.is-success { color: var(--success); }
+.facebook-summary-metric.is-status strong.is-error { color: var(--danger); }
+.facebook-summary-metric.is-status strong.is-warning { color: var(--warning); }
+.facebook-log-entry.is-partial { border-color: color-mix(in srgb, var(--warning) 34%, var(--border)); }
+.facebook-log-result-status.is-error { background: var(--danger); }
+.facebook-log-tab-panel .facebook-log-result-status.is-error { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+/* Mobile create CTA: lift it above the navigation rail like a primary action. */
+@media (max-width: 1024px) {
+  #appScreen .sidebar .sitem[data-mobile-tab="create"],
+  #appScreen .sidebar .sitem[data-mobile-tab="create"].active,
+  #appScreen .sidebar .sitem[data-mobile-tab="create"]:hover {
+    align-self: start;
+    height: 58px;
+    min-height: 58px;
+    margin-top: -9px;
+    border-radius: 20px;
+    transform: translateY(0) !important;
+    box-shadow: 0 14px 28px color-mix(in srgb, var(--accent-base) 30%, transparent) !important;
+  }
+}
+/* Desktop topbar: keep brand left and actions right. */
+@media (min-width: 1025px) {
+  #appScreen .topbar .tb-logo {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    gap: 7px;
+    overflow: visible;
+    font-size: 15px;
+  }
+  #appScreen .topbar .tb-logo > span {
+    font-size: inherit;
+  }
+  #appScreen .topbar .tb-right {
+    margin-left: auto;
+  }
 }
