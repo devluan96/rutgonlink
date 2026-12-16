@@ -9312,7 +9312,7 @@ ${ogImageTag}
           ? (
               isInAppBrowser()
                 ? (stage.direct_android_url || stage.direct_web_url || stage.target_url || "")
-                : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_web_url || stage.target_url || "")
+                : (stage.direct_android_url || stage.direct_web_url || stage.target_url || "")
             )
           : (stage.direct_web_url || stage.direct_android_url || stage.target_url || "");
       }
@@ -9568,7 +9568,7 @@ ${ogImageTag}
                 ? (
                     isInApp
                       ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
-                      : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                      : (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
                   )
                 : tiktokBrowserTarget
           )
@@ -15129,7 +15129,7 @@ body{overflow-x:hidden}
                 ? (
                     isInApp
                       ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
-                      : (stage.direct_android_browser_url || stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                      : (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
                   )
                 : tiktokBrowserTarget
           )
