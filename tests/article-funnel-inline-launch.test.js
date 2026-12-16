@@ -458,7 +458,7 @@ test("buildArticleFunnelPreviewPage prefers Android app targets for TikTok popup
 
   assert.match(
     html,
-    /var tiktokTarget = isTikTokPopup20s[\s\S]*?stage\.direct_android_browser_url[\s\S]*?isInApp[\s\S]*?stage\.direct_android_url/s,
+    /var tiktokTarget = isTikTokPopup20s[\s\S]*?isAndroid[\s\S]*?stage\.direct_android_url[\s\S]*?tiktokBrowserTarget/s,
   );
   assert.match(
     html,
