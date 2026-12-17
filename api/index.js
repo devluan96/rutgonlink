@@ -703,7 +703,7 @@ app.get("/api/facebook/oauth/start", requireFacebookPublisher, (req, res) => {
     return res.status(503).json({ code: "FACEBOOK_OAUTH_NOT_CONFIGURED", message: "Thiếu cấu hình Facebook OAuth trên server." });
   }
   const state = jwt.sign({ purpose: "facebook-oauth", userId: req.currentUser.id }, JWT_SECRET, { expiresIn: "10m" });
-  const oauthUrl = new URL("https://www.facebook.com/" + FACEBOOK_GRAPH_VERSION + "/dialog/oauth");
+  const oauthUrl = new URL("https://m.facebook.com/" + FACEBOOK_GRAPH_VERSION + "/dialog/oauth");
   oauthUrl.searchParams.set("client_id", FACEBOOK_APP_ID);
   oauthUrl.searchParams.set("redirect_uri", FACEBOOK_REDIRECT_URI);
   oauthUrl.searchParams.set("state", state);
