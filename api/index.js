@@ -6789,13 +6789,20 @@ function applyArticleFunnelStageDirectOverrides(
         "",
     ).trim();
     if (autoWrappedOneLink) {
-      config.direct_android_url = autoWrappedOneLink;
+      const androidTikTokTarget =
+        explicitAndroidBrowserOverride || autoWrappedOneLink;
+      config.direct_android_url = androidTikTokTarget;
       const browserTikTokTarget =
-        iosInAppOverride || persistedTikTokIosFbOverride ||
-        config.direct_web_url || config.target_url || "";
+        explicitAndroidBrowserOverride ||
+        iosInAppOverride ||
+        persistedTikTokIosFbOverride ||
+        config.direct_web_url ||
+        config.target_url || "";
       config.direct_android_browser_url =
-        explicitAndroidBrowserOverride || buildTikTokVRedirectUrl(browserTikTokTarget);
+        explicitAndroidBrowserOverride ||
+        buildTikTokVRedirectUrl(browserTikTokTarget);
     } else if (explicitAndroidBrowserOverride) {
+      config.direct_android_url = explicitAndroidBrowserOverride;
       config.direct_android_browser_url = explicitAndroidBrowserOverride;
     }
   }

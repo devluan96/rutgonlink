@@ -4840,6 +4840,18 @@
               changed = true;
             }
           }
+          if (!String(state.popup20sAndroidUrl || "").trim()) {
+            const tiktokAndroidVtUrl = String(
+              affiliatePresets.tiktokIosLabVtUrl || "",
+            ).trim();
+            if (tiktokAndroidVtUrl) {
+              state.popup20sAndroidUrl = tiktokAndroidVtUrl;
+              if (els.popup20sAndroidInput) {
+                els.popup20sAndroidInput.value = tiktokAndroidVtUrl;
+              }
+              changed = true;
+            }
+          }
           if (!changed) return;
           clearGeneratedPreviewLink();
           clearGeneratedPublishedLink();
@@ -7511,16 +7523,22 @@
             const autoWrappedOneLink = buildTikTokPopup20sOneLink(
               canonicalTikTokTarget,
             );
+            const explicitAndroidOverride = String(
+              state.popup20sAndroidUrl || "",
+            ).trim();
+            const androidTikTokTarget =
+              explicitAndroidOverride ||
+              autoWrappedOneLink ||
+              configWithStageKey.direct_android_url;
             return {
               ...configWithStageKey,
               direct_ios_fb_url: explicitIosOverride ||
                 buildTikTokIosFacebookRedirectUrl(
                   iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
                 ),
-              direct_android_url:
-                autoWrappedOneLink || configWithStageKey.direct_android_url,
+              direct_android_url: androidTikTokTarget,
               direct_android_browser_url:
-                String(state.popup20sAndroidUrl || "").trim() ||
+                explicitAndroidOverride ||
                 configWithStageKey.direct_android_browser_url || "",
             };
           }

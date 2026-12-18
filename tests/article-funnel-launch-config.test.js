@@ -406,6 +406,19 @@ test("applyArticleFunnelStageDirectOverrides auto-wraps TikTok popup 20s product
   assert.match(config.direct_android_url, /1732847264020661556/);
 });
 
+test("applyArticleFunnelStageDirectOverrides prefers the saved VT link for TikTok Android", () => {
+  const originalUrl = "https://www.tiktok.com/view/product/1731525078913942775?share_app_id=1180";
+  const androidVtUrl = "https://vt.tiktok.com/ZS9BVsor2Hr3G-9Ajzp/";
+  const config = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    __testUtils.buildOverlayLaunchConfig(originalUrl),
+    { popup20sAndroidUrl: androidVtUrl },
+  );
+  assert.equal(config.direct_android_url, androidVtUrl);
+  assert.equal(config.direct_android_browser_url, androidVtUrl);
+  assert.doesNotMatch(config.direct_android_url, /onelink\.me/);
+});
+
 test("applyArticleFunnelStageDirectOverrides wraps TikTok short-share links through tiktokv for iPhone Facebook", () => {
   const shortShareUrl = "https://vt.tiktok.com/ZTAPPDIRECT/";
   const config = __testUtils.applyArticleFunnelStageDirectOverrides(
