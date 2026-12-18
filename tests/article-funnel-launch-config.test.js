@@ -27,6 +27,12 @@ test("buildTikTokAppScheme converts TikTok product links into snssdk1180 app dee
     deeplink,
     /params_url=https%3A%2F%2Fwww\.tiktok\.com%2Fview%2Fproduct%2F1731062681949079816/i,
   );
+  assert.match(
+    deeplink,
+    /gd_label=click_wap_p_product_detail_t_launch_pop_up_s_product_detail_e__f_product_detail_fp__fps_affiliate_links_rf_product_detail/,
+  );
+  assert.match(deeplink, /source_page_type%22%3A%22product_detail%22/);
+  assert.doesNotMatch(deeplink, /&(?:scene|use_land_page|chain_key|encode_params)=/);
 });
 
 test("TikTok Shop PDP affiliate links build app and Lab OneLink targets without dropping tracking", () => {
@@ -177,7 +183,7 @@ test("buildOverlayLaunchConfig keeps TikTok product links web-first for iOS in-a
   assert.match(config.direct_app_url, /^snssdk1180:\/\/ec\/pdp/i);
 });
 
-test("applyArticleFunnelStageDirectOverrides lets TikTok 20s use a dedicated iPhone/Facebook target", () => {
+test("applyArticleFunnelStageDirectOverrides prefers full TikTok product URL over a stale iPhone/Facebook target", () => {
   const originalUrl =
     "https://www.tiktok.com/view/product/1731062681949079816?share_app_id=1180";
   const overrideUrl = "https://vt.tiktok.com/ZTAPPDIRECT/";
@@ -195,10 +201,8 @@ test("applyArticleFunnelStageDirectOverrides lets TikTok 20s use a dedicated iPh
 
   assert.equal(config.direct_platform, "tiktok");
   assert.equal(config.direct_web_url, originalUrl);
-  assert.equal(
-    config.direct_ios_fb_url,
-    `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(overrideUrl)}`,
-  );
+  assert.match(config.direct_ios_fb_url, /1731062681949079816/);
+  assert.doesNotMatch(config.direct_ios_fb_url, /ZTAPPDIRECT/);
   assert.equal(config.direct_ios_browser_url, originalUrl);
   assert.match(config.direct_android_url, /^https:\/\/snssdk1180\.onelink\.me\/BAuo\?/);
 });
@@ -374,11 +378,10 @@ test("applyArticleFunnelStageDirectOverrides auto-wraps TikTok popup 20s product
   );
 
   assert.equal(config.direct_platform, "tiktok");
-  assert.match(config.direct_ios_fb_url, /^https:\/\/snssdk1180\.onelink\.me\/BAuo\?/);
+  assert.match(config.direct_ios_fb_url, /^https:\/\/www\.tiktokv\.com\/redirect\/\?redirect_url=snssdk1180%3A%2F%2Fec%2Fpdp/);
   assert.match(config.direct_android_url, /^https:\/\/snssdk1180\.onelink\.me\/BAuo\?/);
   assert.equal(config.direct_web_url, originalUrl);
   assert.equal(config.direct_ios_browser_url, originalUrl);
-  assert.match(config.direct_ios_fb_url, /requestParams=/);
   assert.match(config.direct_ios_fb_url, /1732847264020661556/);
   assert.match(config.direct_android_url, /requestParams=/);
   assert.match(config.direct_android_url, /1732847264020661556/);
@@ -394,7 +397,7 @@ test("applyArticleFunnelStageDirectOverrides wraps TikTok short-share links thro
 
   assert.equal(
     config.direct_ios_fb_url,
-    `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(shortShareUrl)}`,
+    __testUtils.buildTikTokIosFacebookRedirectUrl(shortShareUrl),
   );
   assert.equal(config.direct_android_url, shortShareUrl);
 });
@@ -677,7 +680,7 @@ test("normalizeArticleFunnelPreviewConfig omits 3s stage when popup 3s is explic
   );
 });
 
-test("applyArticleFunnelStageDirectOverrides preserves a published TikTok iPhone target", () => {
+test("applyArticleFunnelStageDirectOverrides refreshes stale iPhone target from a full TikTok product URL", () => {
   const originalUrl = "https://www.tiktok.com/view/product/1731062681949079816";
   const publishedIosTarget =
     "https://www.tiktokv.com/redirect/?redirect_url=https%3A%2F%2Fvt.tiktok.com%2FZTAPPDIRECT%2F";
@@ -690,9 +693,26 @@ test("applyArticleFunnelStageDirectOverrides preserves a published TikTok iPhone
     {},
   );
 
-  assert.equal(config.direct_ios_fb_url, publishedIosTarget);
+  assert.match(config.direct_ios_fb_url, /1731062681949079816/);
+  assert.doesNotMatch(config.direct_ios_fb_url, /ZTAPPDIRECT/);
 });
 
+test("applyArticleFunnelStageDirectOverrides keeps full TikTok product params_url when a stale VT target is persisted", () => {
+  const originalUrl =
+    "https://www.tiktok.com/view/product/1731525078913942775?_d=f5ca2idj79gk12&share_app_id=1180";
+  const config = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    {
+      ...__testUtils.buildOverlayLaunchConfig(originalUrl),
+      direct_ios_fb_url:
+        "https://www.tiktokv.com/redirect/?redirect_url=https%3A%2F%2Fvt.tiktok.com%2FZS9jADvCgsAN2-h5pLD%2F",
+    },
+    {},
+  );
+
+  assert.match(config.direct_ios_fb_url, /1731525078913942775/);
+  assert.doesNotMatch(config.direct_ios_fb_url, /ZS9jADvCgsAN2-h5pLD/);
+});
 test("TikTok short-share popup exposes a tiktokv VT browser URL for Android", () => {
   const shortShareUrl = "https://vt.tiktok.com/ZTRESTORE/";
   const config = __testUtils.applyArticleFunnelStageDirectOverrides(
@@ -703,6 +723,6 @@ test("TikTok short-share popup exposes a tiktokv VT browser URL for Android", ()
 
   assert.equal(
     config.direct_android_browser_url,
-    `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(shortShareUrl)}`,
+    "https://www.tiktokv.com/redirect/?redirect_url=https%3A%2F%2Fvt.tiktok.com%2FZTRESTORE%2F",
   );
 });

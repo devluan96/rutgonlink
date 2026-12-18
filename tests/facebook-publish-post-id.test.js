@@ -104,6 +104,13 @@ test("Facebook Publisher exposes worker status, retry, and token status surfaces
   assert.match(appSource, /loadFacebookLocalHistory/);
 });
 
+test("Facebook OAuth uses the mobile endpoint and avoids the Facebook in-app browser", () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, "..", "api", "index.js"), "utf8");
+  const appSource = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(apiSource, /https:\/\/m\.facebook\.com\//);
+  assert.match(appSource, /FBAN\|FBAV\|FB_IAB\|FBIOS\|FB4A/);
+  assert.match(appSource, /mở trang này bằng Safari/i);
+});
 test("Facebook Publisher requires a review before multi-Page publishing and warns about duplicates", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
   const appSource = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");

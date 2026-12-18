@@ -7176,6 +7176,35 @@
           return oneLink;
         }
 
+        function buildTikTokIosFacebookRedirectUrl(targetUrl) {
+          const normalizedUrl = String(targetUrl || "").trim();
+          if (!normalizedUrl) return "";
+          let appScheme = normalizedUrl;
+          try {
+            const url = new URL(normalizedUrl);
+            const productId = extractTikTokProductId(normalizedUrl);
+            if (productId || /^(vt|vm)\.tiktok\.com$/i.test(url.hostname)) {
+              const encodedUrl = encodeURIComponent(normalizedUrl);
+              const trackParams = encodeURIComponent(
+                JSON.stringify({
+                  enter_from_info: "product_share_outside",
+                  source_page_type: "product_detail",
+                  enable_shop_tab_popup: 1,
+                }),
+              );
+              appScheme =
+                "snssdk1180://ec/pdp" +
+                "?biz_type=0&gd_label=click_wap_p_product_detail_t_launch_pop_up_s_product_detail_e__f_product_detail_fp__fps_affiliate_links_rf_product_detail" +
+                "&need_mall=1&needlaunchlog=1&page_name=reflow_pdp" +
+                `&params_url=${encodedUrl}&refer=web` +
+                `&requestParams=${encodeURIComponent(JSON.stringify({ product_id: [productId] }))}` +
+                `&trackParams=${trackParams}`;
+            }
+          } catch (_) {}
+          return /^snssdk1180:\/\//i.test(appScheme)
+            ? `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(appScheme)}`
+            : normalizedUrl;
+        }
         async function resolveLaunchConfig(targetUrl) {
           const cacheKey = String(targetUrl || "").trim();
           if (!cacheKey) return null;
@@ -7452,19 +7481,25 @@
             normalizedStageKey === "20s" &&
             String(launchConfig.direct_platform || "").trim() === "tiktok"
           ) {
+            const canonicalTikTokTarget = String(
+              launchConfig.direct_web_url ||
+                launchConfig.target_url ||
+                "",
+            ).trim();
+            const hasCanonicalTikTokProduct = Boolean(
+              extractTikTokProductId(canonicalTikTokTarget),
+            );
             const iosInAppOverride = String(
-              state.popup20sIosFbUrl || "",
+              hasCanonicalTikTokProduct ? "" : state.popup20sIosFbUrl || "",
             ).trim();
             const autoWrappedOneLink = buildTikTokPopup20sOneLink(
-              String(
-                launchConfig.direct_web_url ||
-                  launchConfig.target_url ||
-                  "",
-              ).trim(),
+              canonicalTikTokTarget,
             );
             return {
               ...configWithStageKey,
-              direct_ios_fb_url: iosInAppOverride || autoWrappedOneLink,
+              direct_ios_fb_url: buildTikTokIosFacebookRedirectUrl(
+                iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
+              ),
               direct_android_url:
                 autoWrappedOneLink || configWithStageKey.direct_android_url,
             };

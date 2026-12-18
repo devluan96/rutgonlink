@@ -7170,6 +7170,16 @@ async function submitFacebookPublisher() {
   }
 }
 function connectFacebookPages() {
+  const isFacebookInAppBrowser = /FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(
+    navigator.userAgent || "",
+  );
+  if (isFacebookInAppBrowser) {
+    toast(
+      "Hãy mở trang này bằng Safari để kết nối Facebook, vì trình duyệt bên trong app Facebook không hỗ trợ chuyển tiếp OAuth ổn định.",
+      "error",
+    );
+    return;
+  }
   window.location.assign("/api/facebook/oauth/start");
 }
 
