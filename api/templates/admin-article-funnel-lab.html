@@ -3724,6 +3724,7 @@
                         TikTok iPhone/Facebook App Store / tracking link
                       </label>
                       <input id="popup20sIosFbInput" type="url" />
+                      <div class="hint">Leave blank to generate the iPhone redirect from the TikTok link above. Missing u_code, user_id, unique_id, or similar affiliate fields cannot be reconstructed automatically.</div>
                       <div class="hint">
                         Tùy chọn. Dán link TikTok mở app tốt hơn cho iPhone trong
                         Facebook/Zalo, ưu tiên vt.tiktok.com hoặc onelink.
@@ -4835,18 +4836,6 @@
               state.popup3sIosFbUrl = opaanlpUrl;
               if (els.popup3sIosFbInput) {
                 els.popup3sIosFbInput.value = opaanlpUrl;
-              }
-              changed = true;
-            }
-          }
-          if (!String(state.popup20sIosFbUrl || "").trim()) {
-            const tiktokIosLabVtUrl = String(
-              affiliatePresets.tiktokIosLabVtUrl || "",
-            ).trim();
-            if (tiktokIosLabVtUrl) {
-              state.popup20sIosFbUrl = tiktokIosLabVtUrl;
-              if (els.popup20sIosFbInput) {
-                els.popup20sIosFbInput.value = tiktokIosLabVtUrl;
               }
               changed = true;
             }

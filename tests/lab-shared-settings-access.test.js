@@ -105,7 +105,7 @@ test("TikTok VT Lab preset is saved separately and hydrates only the iPhone Lab 
     templateHtml,
     /user\.affiliate_tiktok_ios_lab_vt_url/,
   );
-  assert.match(
+  assert.doesNotMatch(
     templateHtml,
     /state\.popup20sIosFbUrl = tiktokIosLabVtUrl/,
   );

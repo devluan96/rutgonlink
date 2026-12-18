@@ -35,6 +35,25 @@ test("buildTikTokAppScheme converts TikTok product links into snssdk1180 app dee
   assert.doesNotMatch(deeplink, /&(?:scene|use_land_page|chain_key|encode_params)=/);
 });
 
+test("TikTok product links with incomplete affiliate context keep supplied params without inventing missing ids", () => {
+  const originalUrl =
+    "https://www.tiktok.com/view/product/1731525078913942775?share_app_id=1180&scene=pdp&utm_source=more";
+  const deeplink = __testUtils.buildTikTokAppScheme(originalUrl);
+  const popup = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    __testUtils.buildOverlayLaunchConfig(originalUrl),
+    {},
+  );
+
+  assert.match(deeplink, /product_id%22%3A%5B%221731525078913942775%22%5D/);
+  assert.match(
+    deeplink,
+    /params_url=https%3A%2F%2Fwww\.tiktok\.com%2Fview%2Fproduct%2F1731525078913942775%3Fshare_app_id%3D1180%26scene%3Dpdp%26utm_source%3Dmore/,
+  );
+  assert.doesNotMatch(deeplink, /u_code|unique_id|user_id/);
+  assert.match(popup.direct_ios_fb_url, /^https:\/\/www\.tiktokv\.com\/redirect\/\?redirect_url=/);
+  assert.match(popup.direct_android_url, /^https:\/\/snssdk1180\.onelink\.me\/BAuo\?/);
+});
 test("TikTok Shop PDP affiliate links build app and Lab OneLink targets without dropping tracking", () => {
   const originalUrl =
     "https://shop.tiktok.com/vn/pdp/1732408517180359766?chain_key=%7B%22t%22%3A1%7D&encode_params=affiliate-token";
