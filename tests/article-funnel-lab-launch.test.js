@@ -476,3 +476,12 @@ test("loadDbLab hydrates affiliate defaults after applying saved state", () => {
   );
   assert.match(templateHtml, /Object\.assign\(state, nextState\);\s+hydrateAffiliateDefaults\(\);/);
 });
+
+test("hydrateAffiliateDefaults clears the legacy auto-filled TikTok iOS VT value", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /state\.popup20sIosFbUrl = ""/);
+  assert.match(templateHtml, /state\.popup20sAndroidUrl = tiktokAndroidVtUrl/);
+});

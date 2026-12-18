@@ -4840,6 +4840,19 @@
               changed = true;
             }
           }
+          const savedTikTokIosVtUrl = String(
+            affiliatePresets.tiktokIosLabVtUrl || "",
+          ).trim();
+          if (
+            savedTikTokIosVtUrl &&
+            String(state.popup20sIosFbUrl || "").trim() === savedTikTokIosVtUrl
+          ) {
+            state.popup20sIosFbUrl = "";
+            if (els.popup20sIosFbInput) {
+              els.popup20sIosFbInput.value = "";
+            }
+            changed = true;
+          }
           if (!String(state.popup20sAndroidUrl || "").trim()) {
             const tiktokAndroidVtUrl = String(
               affiliatePresets.tiktokIosLabVtUrl || "",
