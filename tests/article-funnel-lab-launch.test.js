@@ -485,3 +485,12 @@ test("hydrateAffiliateDefaults clears the legacy auto-filled TikTok iOS VT value
   assert.match(templateHtml, /state\.popup20sIosFbUrl = ""/);
   assert.match(templateHtml, /state\.popup20sAndroidUrl = tiktokAndroidVtUrl/);
 });
+test("hydrateAffiliateDefaults migrates any legacy TikTok VT value out of iPhone field", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /isLegacyTikTokVtUrl/);
+  assert.match(templateHtml, /state\.popup20sAndroidUrl = savedTikTokIosVtUrl/);
+  assert.match(templateHtml, /state\.popup20sIosFbUrl = ""/);
+});

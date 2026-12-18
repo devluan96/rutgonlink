@@ -4841,12 +4841,18 @@
             }
           }
           const savedTikTokIosVtUrl = String(
-            affiliatePresets.tiktokIosLabVtUrl || "",
+            state.popup20sIosFbUrl || affiliatePresets.tiktokIosLabVtUrl || "",
           ).trim();
-          if (
-            savedTikTokIosVtUrl &&
-            String(state.popup20sIosFbUrl || "").trim() === savedTikTokIosVtUrl
-          ) {
+          const isLegacyTikTokVtUrl = /^https?:\/\/(?:www\.)?vt\.tiktok\.com\//i.test(
+            savedTikTokIosVtUrl,
+          );
+          if (isLegacyTikTokVtUrl) {
+            if (!String(state.popup20sAndroidUrl || "").trim()) {
+              state.popup20sAndroidUrl = savedTikTokIosVtUrl;
+              if (els.popup20sAndroidInput) {
+                els.popup20sAndroidInput.value = savedTikTokIosVtUrl;
+              }
+            }
             state.popup20sIosFbUrl = "";
             if (els.popup20sIosFbInput) {
               els.popup20sIosFbInput.value = "";
