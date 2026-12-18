@@ -9586,6 +9586,8 @@ ${ogImageTag}
       var isTikTokPopup20s = String(stage.stage_key || '') === '20s';
       var tiktokBrowserTarget =
         stage.direct_ios_browser_url || stage.direct_web_url || targetUrl;
+      var tiktokAndroidBrowserTarget =
+        stage.direct_android_browser_url || tiktokBrowserTarget;
       var tiktokTarget = isTikTokPopup20s
         ? (
             isIOS
@@ -9596,9 +9598,7 @@ ${ogImageTag}
                 )
               : isAndroid
                 ? (
-                    isInApp
-                      ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
-                      : (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                    tiktokAndroidBrowserTarget || stage.direct_android_url || stage.direct_app_url
                   )
                 : tiktokBrowserTarget
           )
@@ -15147,6 +15147,8 @@ body{overflow-x:hidden}
       var isTikTokPopup20s = String(stage.stage_key || '') === '20s';
       var tiktokBrowserTarget =
         stage.direct_ios_browser_url || stage.direct_web_url || '';
+      var tiktokAndroidBrowserTarget =
+        stage.direct_android_browser_url || tiktokBrowserTarget;
       var tiktokTarget = isTikTokPopup20s
         ? (
             isIOS
@@ -15157,9 +15159,7 @@ body{overflow-x:hidden}
                 )
               : isAndroid
                 ? (
-                    isInApp
-                      ? (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
-                      : (stage.direct_android_url || stage.direct_app_url || tiktokBrowserTarget)
+                    tiktokAndroidBrowserTarget || stage.direct_android_url || stage.direct_app_url
                   )
                 : tiktokBrowserTarget
           )

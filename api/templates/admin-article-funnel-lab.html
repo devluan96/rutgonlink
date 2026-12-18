@@ -7647,15 +7647,17 @@
               launchConfig.direct_ios_browser_url ||
               launchConfig.direct_web_url ||
               targetUrl;
+            const tiktokAndroidBrowserTarget =
+              launchConfig.direct_android_browser_url || tiktokBrowserTarget;
             const tiktokTarget = isPopup20s
               ? isIOS
                 ? isInApp
                   ? launchConfig.direct_ios_fb_url || tiktokBrowserTarget
                   : tiktokBrowserTarget
                 : isAndroid
-                  ? launchConfig.direct_android_url ||
-                    launchConfig.direct_app_url ||
-                    tiktokBrowserTarget
+                  ? tiktokAndroidBrowserTarget ||
+                    launchConfig.direct_android_url ||
+                    launchConfig.direct_app_url
                   : tiktokBrowserTarget
               : isIOS
                 ? isInApp

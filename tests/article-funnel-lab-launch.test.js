@@ -241,7 +241,7 @@ test("admin article funnel lab keeps TikTok popup 20s on direct launch urls inst
   );
   assert.match(
     templateHtml,
-    /const tiktokTarget = isPopup20s\s+\?\s+isIOS\s+\?\s+isInApp\s+\?\s+launchConfig\.direct_ios_fb_url \|\| tiktokBrowserTarget\s+:\s+tiktokBrowserTarget\s+:\s+isAndroid\s+\?\s+launchConfig\.direct_android_url \|\|\s+launchConfig\.direct_app_url \|\|\s+tiktokBrowserTarget\s+:\s+tiktokBrowserTarget/s,
+    /const tiktokAndroidBrowserTarget =\s+launchConfig\.direct_android_browser_url \|\| tiktokBrowserTarget;[\s\S]*?const tiktokTarget = isPopup20s\s+\?\s+isIOS\s+\?\s+isInApp\s+\?\s+launchConfig\.direct_ios_fb_url \|\| tiktokBrowserTarget\s+:\s+tiktokBrowserTarget\s+:\s+isAndroid\s+\?\s+tiktokAndroidBrowserTarget \|\|\s+launchConfig\.direct_android_url \|\|\s+launchConfig\.direct_app_url\s+:\s+tiktokBrowserTarget/s,
   );
 });
 
@@ -259,7 +259,7 @@ test("admin article funnel lab auto-wraps TikTok popup links with BAuo and fires
   );
   assert.match(
     templateHtml,
-    /direct_ios_fb_url: iosInAppOverride \|\| autoWrappedOneLink,/,
+    /direct_ios_fb_url: buildTikTokIosFacebookRedirectUrl\(\s+iosInAppOverride \|\| launchConfig\.direct_web_url \|\| autoWrappedOneLink,\s+\),/s,
   );
   assert.match(
     templateHtml,

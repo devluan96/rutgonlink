@@ -433,7 +433,7 @@ test("buildArticleFunnelPreviewPage skips inline fallback for TikTok popup 20s i
   );
 });
 
-test("buildArticleFunnelPreviewPage prefers Android app targets for TikTok popup 20s while preserving iOS web-first handling", () => {
+test("buildArticleFunnelPreviewPage prefers TikTok browser redirects for Android popup 20s while preserving iOS web-first handling", () => {
   const html = __testUtils.buildArticleFunnelPreviewPage(
     {
       title: "Demo",
