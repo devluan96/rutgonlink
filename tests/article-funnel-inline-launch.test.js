@@ -572,7 +572,7 @@ test("resolveArticleFunnelConfig keeps TikTok short share links instead of expan
     assert.equal(stage20s.direct_web_url, "https://vt.tiktok.com/ZTSHORT456/");
     assert.equal(
       stage20s.direct_ios_fb_url,
-      "https://www.tiktokv.com/redirect/?redirect_url=https%3A%2F%2Fvt.tiktok.com%2FZTSHORT456%2F",
+      __testUtils.buildTikTokIosFacebookRedirectUrl("https://vt.tiktok.com/ZTSHORT456/"),
     );
   } finally {
     global.fetch = originalFetch;

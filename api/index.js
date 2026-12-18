@@ -3708,21 +3708,20 @@ function buildTikTokAppScheme(destinationUrl) {
     const productId = productMatch?.[1] || queryProductId || "";
     if (productId) {
       const encodedUrl = encodeURIComponent(destinationUrl);
-      const chainKey = url.searchParams.get("chain_key") || "";
-      const trackParams = url.searchParams.get("trackParams") || "";
-      const encodeParams = url.searchParams.get("encode_params") || "";
+      const trackParams = encodeURIComponent(
+        JSON.stringify({
+          enter_from_info: "product_share_outside",
+          source_page_type: "product_detail",
+          enable_shop_tab_popup: 1,
+        }),
+      );
       return (
         `snssdk1180://ec/pdp` +
-        `?biz_type=0&gd_label=share_from_pdp_auto&need_mall=1&needlaunchlog=1&page_name=reflow_pdp` +
-        `&params_url=${encodedUrl}&refer=web&scene=pdp&use_land_page=1&is_commerce=1&_svg=1` +
-        (productId
-          ? `&requestParams=${encodeURIComponent(JSON.stringify({ product_id: [productId] }))}`
-          : "") +
-        (chainKey ? `&chain_key=${encodeURIComponent(chainKey)}` : "") +
-        (trackParams ? `&trackParams=${encodeURIComponent(trackParams)}` : "") +
-        (encodeParams
-          ? `&encode_params=${encodeURIComponent(encodeParams)}`
-          : "")
+        `?biz_type=0&gd_label=click_wap_p_product_detail_t_launch_pop_up_s_product_detail_e__f_product_detail_fp__fps_affiliate_links_rf_product_detail` +
+        `&need_mall=1&needlaunchlog=1&page_name=reflow_pdp` +
+        `&params_url=${encodedUrl}&refer=web` +
+        `&requestParams=${encodeURIComponent(JSON.stringify({ product_id: [productId] }))}` +
+        `&trackParams=${trackParams}`
       );
     }
     return destinationUrl;
@@ -3790,6 +3789,29 @@ function buildTikTokPopup20sOneLink(destinationUrl) {
   }
 }
 
+function buildTikTokIosFacebookRedirectUrl(destinationUrl) {
+  try {
+    const normalizedUrl = String(destinationUrl || "").trim();
+    if (!normalizedUrl) return "";
+    let appScheme = buildTikTokAppScheme(normalizedUrl);
+    if (!/^snssdk1180:\/\//i.test(appScheme)) {
+      const hostname = new URL(normalizedUrl).hostname.toLowerCase();
+      if (hostname === "vt.tiktok.com" || hostname === "vm.tiktok.com") {
+        appScheme =
+          "snssdk1180://ec/pdp" +
+          "?biz_type=0" +
+          "&gd_label=click_wap_pdp_bottom_bar_open_tiktok" +
+          "&need_mall=1&needlaunchlog=1&page_name=reflow_pdp" +
+          `&params_url=${encodeURIComponent(normalizedUrl)}&refer=web`;
+      }
+    }
+    return /^snssdk1180:\/\//i.test(appScheme)
+      ? `https://www.tiktokv.com/redirect/?redirect_url=${encodeURIComponent(appScheme)}`
+      : buildTikTokVRedirectUrl(normalizedUrl);
+  } catch {
+    return buildTikTokVRedirectUrl(destinationUrl);
+  }
+}
 function buildTikTokVRedirectUrl(destinationUrl) {
   try {
     const normalizedUrl = String(destinationUrl || "").trim();
@@ -6737,19 +6759,27 @@ function applyArticleFunnelStageDirectOverrides(
     ) ? persistedTikTokIosFbTarget : "";
 
   if (normalizedStageKey === "20s" && config.direct_platform === "tiktok") {
+    const canonicalTikTokTarget = String(
+      config.direct_web_url || config.target_url || "",
+    ).trim();
+    const hasCanonicalTikTokProduct = isTikTokProductUrl(
+      canonicalTikTokTarget,
+    );
     const iosInAppOverride = String(
-      sourceConfig.popup20sIosFbUrl ||
-        sourceConfig.popup_20s_ios_fb_url ||
-        overlay.popup_20s_ios_fb_url ||
-        persistedTikTokIosFbOverride ||
-        "",
+      hasCanonicalTikTokProduct
+        ? ""
+        : sourceConfig.popup20sIosFbUrl ||
+            sourceConfig.popup_20s_ios_fb_url ||
+            overlay.popup_20s_ios_fb_url ||
+            persistedTikTokIosFbOverride ||
+            "",
     ).trim();
     const autoWrappedOneLink = buildTikTokPopup20sOneLink(
-      config.direct_web_url || config.target_url || "",
+      canonicalTikTokTarget,
     );
     if (iosInAppOverride || autoWrappedOneLink) {
-      config.direct_ios_fb_url = buildTikTokVRedirectUrl(
-        iosInAppOverride || autoWrappedOneLink,
+      config.direct_ios_fb_url = buildTikTokIosFacebookRedirectUrl(
+        iosInAppOverride || config.direct_web_url || autoWrappedOneLink,
       );
     }
     if (autoWrappedOneLink) {
@@ -15248,6 +15278,7 @@ body{overflow-x:hidden}
 module.exports = app;
 module.exports.__testUtils = {
   buildTikTokAppScheme,
+  buildTikTokIosFacebookRedirectUrl,
   buildRegularTikTokLinkInfo,
   detectPlatformDeep,
   canonicalizeShopeeProductUrl,
