@@ -6729,6 +6729,7 @@
             if (requestId !== latestLabLoadRequestId) return;
             Object.keys(state).forEach((key) => delete state[key]);
             Object.assign(state, nextState);
+            hydrateAffiliateDefaults();
             sourceManagedDeepMode = false;
             selectedLabId = Number(item.id) || 0;
             pendingLabLoadId = 0;

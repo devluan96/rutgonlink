@@ -469,3 +469,10 @@ test("lab editor explains the current Shopee 15s and TikTok 2s popup timing", ()
   assert.doesNotMatch(templateHtml, /Link funnel 3 giây mặc định/);
   assert.doesNotMatch(templateHtml, /luồng 3 giây và 10 giây/);
 });
+test("loadDbLab hydrates affiliate defaults after applying saved state", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /Object\.assign\(state, nextState\);\s+hydrateAffiliateDefaults\(\);/);
+});
