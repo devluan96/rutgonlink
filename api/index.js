@@ -6765,31 +6765,38 @@ function applyArticleFunnelStageDirectOverrides(
     const hasCanonicalTikTokProduct = isTikTokProductUrl(
       canonicalTikTokTarget,
     );
+    const explicitIosOverride = String(
+      sourceConfig.popup20sIosFbUrl ||
+        sourceConfig.popup_20s_ios_fb_url ||
+        "",
+    ).trim();
     const iosInAppOverride = String(
-      hasCanonicalTikTokProduct
-        ? ""
-        : sourceConfig.popup20sIosFbUrl ||
-            sourceConfig.popup_20s_ios_fb_url ||
-            overlay.popup_20s_ios_fb_url ||
-            persistedTikTokIosFbOverride ||
-            "",
+      explicitIosOverride ||
+        (hasCanonicalTikTokProduct ? "" : persistedTikTokIosFbOverride),
     ).trim();
     const autoWrappedOneLink = buildTikTokPopup20sOneLink(
       canonicalTikTokTarget,
     );
-    if (iosInAppOverride || autoWrappedOneLink) {
-      config.direct_ios_fb_url = buildTikTokIosFacebookRedirectUrl(
-        iosInAppOverride || config.direct_web_url || autoWrappedOneLink,
-      );
+    if (iosInAppOverride || autoWrappedOneLink || canonicalTikTokTarget) {
+      config.direct_ios_fb_url = explicitIosOverride ||
+        buildTikTokIosFacebookRedirectUrl(
+          iosInAppOverride || config.direct_web_url || autoWrappedOneLink,
+        );
     }
+    const explicitAndroidBrowserOverride = String(
+      sourceConfig.popup20sAndroidUrl ||
+        sourceConfig.popup_20s_android_url ||
+        "",
+    ).trim();
     if (autoWrappedOneLink) {
       config.direct_android_url = autoWrappedOneLink;
       const browserTikTokTarget =
         iosInAppOverride || persistedTikTokIosFbOverride ||
         config.direct_web_url || config.target_url || "";
-      config.direct_android_browser_url = buildTikTokVRedirectUrl(
-        browserTikTokTarget,
-      );
+      config.direct_android_browser_url =
+        explicitAndroidBrowserOverride || buildTikTokVRedirectUrl(browserTikTokTarget);
+    } else if (explicitAndroidBrowserOverride) {
+      config.direct_android_browser_url = explicitAndroidBrowserOverride;
     }
   }
 
@@ -6800,8 +6807,20 @@ function applyArticleFunnelStageDirectOverrides(
         overlay.popup_3s_ios_fb_url ||
         "",
     ).trim();
+    const androidOverride = String(
+      sourceConfig.popup3sAndroidUrl ||
+        sourceConfig.popup_3s_android_url ||
+        overlay.popup_3s_android_url ||
+        "",
+    ).trim();
     if (iosInAppOverride) {
       config.direct_ios_fb_url = iosInAppOverride;
+    }
+    if (androidOverride) {
+      config.direct_android_url = androidOverride;
+      config.direct_android_intent_url =
+        buildShopeeAndroidIntentUrl(androidOverride) ||
+        config.direct_android_intent_url;
     }
   }
 

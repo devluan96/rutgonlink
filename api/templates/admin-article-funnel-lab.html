@@ -3670,7 +3670,13 @@
                       <div class="hint">
                         Tùy chọn. Dán riêng link Shopee <code>opaanlp</code> cho popup 15 giây để Facebook iPhone đi web-first mà vẫn giữ tracking.
                       </div>
+                    </div>                    <div class="field">
+                      <label for="popup3sAndroidInput">Shopee Android affiliate / app link</label>
+                      <input id="popup3sAndroidInput" type="url" />
+                      <div class="hint">Optional Android-specific Shopee link. If empty, intent is generated from the main Shopee link.</div>
                     </div>
+
+
 
                     <div class="field">
                       <label for="popup20sInput">Popup TikTok 2 giây</label>
@@ -3722,7 +3728,13 @@
                         Tùy chọn. Dán link TikTok mở app tốt hơn cho iPhone trong
                         Facebook/Zalo, ưu tiên vt.tiktok.com hoặc onelink.
                       </div>
+                    </div>                    <div class="field">
+                      <label for="popup20sAndroidInput">TikTok Android / VT affiliate</label>
+                      <input id="popup20sAndroidInput" type="url" />
+                      <div class="hint">Optional Android-specific TikTok link, usually vt.tiktok.com.</div>
                     </div>
+
+
 
                     <div class="field">
                       <label for="popup300sInput">Popup 300 giây override</label>
@@ -4300,8 +4312,10 @@
             "https://shopee.vn/product/37251933/591989399?utm_source=admin-lab",
           enablePopup3s: true,
           popup3sIosFbUrl: "",
+          popup3sAndroidUrl: "",
           popup20sUrl: "",
           popup20sIosFbUrl: "",
+          popup20sAndroidUrl: "",
           popup300sUrl: "",
           overlayImage:
             "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80",
@@ -4455,8 +4469,10 @@
           baseUrlInput: document.getElementById("baseUrlInput"),
           enablePopup3sInput: document.getElementById("enablePopup3sInput"),
           popup3sIosFbInput: document.getElementById("popup3sIosFbInput"),
+          popup3sAndroidInput: document.getElementById("popup3sAndroidInput"),
           popup20sInput: document.getElementById("popup20sInput"),
           popup20sIosFbInput: document.getElementById("popup20sIosFbInput"),
+          popup20sAndroidInput: document.getElementById("popup20sAndroidInput"),
           popup300sInput: document.getElementById("popup300sInput"),
           shopeeAffiliateSourceSelect: document.getElementById(
             "shopeeAffiliateSourceSelect",
@@ -5884,6 +5900,7 @@
                 stage3sIosFbFallback ||
                 base.popup3sIosFbUrl,
             ),
+            popup3sAndroidUrl: String(source.popup3sAndroidUrl || source.popup_3s_android_url || overlay.popup_3s_android_url || base.popup3sAndroidUrl),
             popup20sUrl: String(
               source.popup20sUrl ||
                 source.popup5sUrl ||
@@ -5907,6 +5924,7 @@
                   : "") ||
                 base.popup20sIosFbUrl,
             ),
+            popup20sAndroidUrl: String(source.popup20sAndroidUrl || source.popup_20s_android_url || overlay.popup_20s_android_url || base.popup20sAndroidUrl),
             popup300sUrl: String(
               source.popup300sUrl ||
                 source.popup_300s_url ||
@@ -6156,6 +6174,11 @@
             title: state.title.trim(),
             description: getCurrentDescriptionValue(),
             enablePopup3s: state.enablePopup3s,
+            popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
+            popup_3s_android_url: state.popup3sAndroidUrl.trim(),
+            popup_20s_url: state.popup20sUrl.trim(),
+            popup_20s_ios_fb_url: state.popup20sIosFbUrl.trim(),
+            popup_20s_android_url: state.popup20sAndroidUrl.trim(),
             share_image: state.shareImage.trim(),
             group_label: state.groupLabel.trim(),
             group_url: state.groupUrl.trim(),
@@ -6170,8 +6193,10 @@
               popup_3s_enabled: state.enablePopup3s,
               popup_3s_url: state.baseUrl.trim(),
               popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
+              popup_3s_android_url: state.popup3sAndroidUrl.trim(),
               popup_20s_url: state.popup20sUrl.trim(),
               popup_20s_ios_fb_url: state.popup20sIosFbUrl.trim(),
+              popup_20s_android_url: state.popup20sAndroidUrl.trim(),
               popup_300s_url: state.popup300sUrl.trim(),
             },
             blocks: state.blocks.map((block) => ({
@@ -7489,19 +7514,25 @@
             const hasCanonicalTikTokProduct = Boolean(
               extractTikTokProductId(canonicalTikTokTarget),
             );
-            const iosInAppOverride = String(
-              hasCanonicalTikTokProduct ? "" : state.popup20sIosFbUrl || "",
-            ).trim();
+            const explicitIosOverride = String(state.popup20sIosFbUrl || "").trim();
+            const iosInAppOverride = explicitIosOverride ||
+              (hasCanonicalTikTokProduct ? "" : String(
+                state.popup20sIosFbUrl || "",
+              ).trim());
             const autoWrappedOneLink = buildTikTokPopup20sOneLink(
               canonicalTikTokTarget,
             );
             return {
               ...configWithStageKey,
-              direct_ios_fb_url: buildTikTokIosFacebookRedirectUrl(
-                iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
-              ),
+              direct_ios_fb_url: explicitIosOverride ||
+                buildTikTokIosFacebookRedirectUrl(
+                  iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
+                ),
               direct_android_url:
                 autoWrappedOneLink || configWithStageKey.direct_android_url,
+              direct_android_browser_url:
+                String(state.popup20sAndroidUrl || "").trim() ||
+                configWithStageKey.direct_android_browser_url || "",
             };
           }
           if (
@@ -7511,10 +7542,21 @@
             const iosInAppOverride = String(
               state.popup3sIosFbUrl || "",
             ).trim();
-            if (iosInAppOverride) {
+            const androidOverride = String(
+              state.popup3sAndroidUrl || "",
+            ).trim();
+            if (iosInAppOverride || androidOverride) {
               return {
                 ...configWithStageKey,
-                direct_ios_fb_url: iosInAppOverride,
+                direct_ios_fb_url: iosInAppOverride || configWithStageKey.direct_ios_fb_url,
+                direct_android_url: androidOverride || configWithStageKey.direct_android_url,
+                direct_android_intent_url: androidOverride
+                  ? buildAndroidIntentUrl(
+                      androidOverride,
+                      "com.shopee.vn",
+                      launchConfig.direct_web_url,
+                    )
+                  : configWithStageKey.direct_android_intent_url,
               };
             }
           }
@@ -8843,8 +8885,10 @@
           els.baseUrlInput.value = state.baseUrl;
           els.enablePopup3sInput.checked = !!state.enablePopup3s;
           els.popup3sIosFbInput.value = state.popup3sIosFbUrl;
+          els.popup3sAndroidInput.value = state.popup3sAndroidUrl;
           els.popup20sInput.value = state.popup20sUrl;
           els.popup20sIosFbInput.value = state.popup20sIosFbUrl;
+          els.popup20sAndroidInput.value = state.popup20sAndroidUrl;
           els.popup300sInput.value = state.popup300sUrl;
           const show3sBtn = document.getElementById("show3sBtn");
           if (show3sBtn) {
@@ -9521,8 +9565,10 @@
           ["baseUrlInput", "baseUrl"],
           ["enablePopup3sInput", "enablePopup3s"],
           ["popup3sIosFbInput", "popup3sIosFbUrl"],
+          ["popup3sAndroidInput", "popup3sAndroidUrl"],
           ["popup20sInput", "popup20sUrl"],
           ["popup20sIosFbInput", "popup20sIosFbUrl"],
+          ["popup20sAndroidInput", "popup20sAndroidUrl"],
           ["popup300sInput", "popup300sUrl"],
           ["overlayImageInput", "overlayImage"],
           ["overlay20sImageInput", "overlay20sImage"],

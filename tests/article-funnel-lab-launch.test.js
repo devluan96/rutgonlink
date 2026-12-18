@@ -54,6 +54,9 @@ test("admin article funnel lab supports saved popup 3s opaanlp overrides and sha
   );
 
   assert.match(templateHtml, /id="popup3sIosFbInput"/);
+  assert.match(templateHtml, /id="popup3sAndroidInput"/);
+  assert.match(templateHtml, /id="popup20sAndroidInput"/);
+  assert.match(templateHtml, /popup_20s_android_url: state.popup20sAndroidUrl.trim()/);
   assert.match(templateHtml, /data-asset-upload-trigger="shareImage"/);
   assert.match(templateHtml, /data-asset-upload-input="shareImage"/);
   assert.match(
@@ -259,7 +262,7 @@ test("admin article funnel lab auto-wraps TikTok popup links with BAuo and fires
   );
   assert.match(
     templateHtml,
-    /direct_ios_fb_url: buildTikTokIosFacebookRedirectUrl\(\s+iosInAppOverride \|\| launchConfig\.direct_web_url \|\| autoWrappedOneLink,\s+\),/s,
+    /direct_ios_fb_url: (?:explicitIosOverride \|\|\s+)?buildTikTokIosFacebookRedirectUrl\(\s+iosInAppOverride \|\| launchConfig\.direct_web_url \|\| autoWrappedOneLink,\s+\),/s,
   );
   assert.match(
     templateHtml,
