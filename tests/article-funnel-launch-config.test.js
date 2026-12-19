@@ -35,6 +35,25 @@ test("buildTikTokAppScheme converts TikTok product links into snssdk1180 app dee
   assert.doesNotMatch(deeplink, /&(?:scene|use_land_page|chain_key|encode_params)=/);
 });
 
+test("TikTok product links with incomplete affiliate context keep supplied params without inventing missing ids", () => {
+  const originalUrl =
+    "https://www.tiktok.com/view/product/1731525078913942775?share_app_id=1180&scene=pdp&utm_source=more";
+  const deeplink = __testUtils.buildTikTokAppScheme(originalUrl);
+  const popup = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    __testUtils.buildOverlayLaunchConfig(originalUrl),
+    {},
+  );
+
+  assert.match(deeplink, /product_id%22%3A%5B%221731525078913942775%22%5D/);
+  assert.match(
+    deeplink,
+    /params_url=https%3A%2F%2Fwww\.tiktok\.com%2Fview%2Fproduct%2F1731525078913942775%3Fshare_app_id%3D1180%26scene%3Dpdp%26utm_source%3Dmore/,
+  );
+  assert.doesNotMatch(deeplink, /u_code|unique_id|user_id/);
+  assert.match(popup.direct_ios_fb_url, /^https:\/\/www\.tiktokv\.com\/redirect\/\?redirect_url=/);
+  assert.match(popup.direct_android_url, /^https:\/\/snssdk1180\.onelink\.me\/BAuo\?/);
+});
 test("TikTok Shop PDP affiliate links build app and Lab OneLink targets without dropping tracking", () => {
   const originalUrl =
     "https://shop.tiktok.com/vn/pdp/1732408517180359766?chain_key=%7B%22t%22%3A1%7D&encode_params=affiliate-token";
@@ -67,7 +86,10 @@ test("buildOverlayLaunchConfig keeps TikTok iOS in-app target app-first", () => 
     config.direct_ios_fb_url,
     "snssdk1233://aweme/detail/?aweme_id=1234567890123456789",
   );
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    originalUrl,
+  );
 });
 
 test("buildDirectLaunchConfig stays web-first for regular TikTok deeplink flow", () => {
@@ -76,7 +98,10 @@ test("buildDirectLaunchConfig stays web-first for regular TikTok deeplink flow",
 
   assert.equal(config.direct_platform, "tiktok");
   assert.equal(config.direct_ios_fb_url, originalUrl);
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    originalUrl,
+  );
 });
 
 test("buildOverlayLaunchConfig keeps TikTok short links as browser fallback", () => {
@@ -387,6 +412,20 @@ test("applyArticleFunnelStageDirectOverrides auto-wraps TikTok popup 20s product
   assert.match(config.direct_android_url, /1732847264020661556/);
 });
 
+test("applyArticleFunnelStageDirectOverrides prefers the saved VT link for TikTok Android", () => {
+  const originalUrl = "https://www.tiktok.com/view/product/1731525078913942775?share_app_id=1180";
+  const androidVtUrl = "https://vt.tiktok.com/ZS9BVsor2Hr3G-9Ajzp/";
+  const config = __testUtils.applyArticleFunnelStageDirectOverrides(
+    { stage_key: "20s" },
+    __testUtils.buildOverlayLaunchConfig(originalUrl),
+    { popup20sAndroidUrl: androidVtUrl },
+  );
+  assert.equal(config.direct_android_url, androidVtUrl);
+  assert.equal(config.direct_ios_browser_url, androidVtUrl);
+  assert.equal(config.direct_android_browser_url, androidVtUrl);
+  assert.doesNotMatch(config.direct_android_url, /onelink\.me/);
+});
+
 test("applyArticleFunnelStageDirectOverrides wraps TikTok short-share links through tiktokv for iPhone Facebook", () => {
   const shortShareUrl = "https://vt.tiktok.com/ZTAPPDIRECT/";
   const config = __testUtils.applyArticleFunnelStageDirectOverrides(
@@ -554,7 +593,10 @@ test("buildOverlayLaunchConfig builds Shopee Android intent config", () => {
     config.direct_ios_fb_url,
     "https://shopee.vn/opaanlp/37251933/591989399?__mobile__=1",
   );
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    'https://shopee.vn/opaanlp/37251933/591989399?__mobile__=1',
+  );
 });
 
 test("buildDirectLaunchConfig keeps Shopee affiliate params on the FB iPhone web-first url", () => {

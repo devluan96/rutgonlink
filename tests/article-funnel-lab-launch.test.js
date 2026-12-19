@@ -54,6 +54,9 @@ test("admin article funnel lab supports saved popup 3s opaanlp overrides and sha
   );
 
   assert.match(templateHtml, /id="popup3sIosFbInput"/);
+  assert.match(templateHtml, /id="popup3sAndroidInput"/);
+  assert.match(templateHtml, /id="popup20sAndroidInput"/);
+  assert.match(templateHtml, /popup_20s_android_url: state.popup20sAndroidUrl.trim()/);
   assert.match(templateHtml, /data-asset-upload-trigger="shareImage"/);
   assert.match(templateHtml, /data-asset-upload-input="shareImage"/);
   assert.match(
@@ -77,7 +80,10 @@ test("admin article funnel lab supports saved popup 3s opaanlp overrides and sha
     templateHtml,
     /normalizedStageKey === "3s"\s+&&\s+String\(launchConfig\.direct_platform \|\| ""\)\.trim\(\) === "shopee"/s,
   );
-  assert.match(templateHtml, /direct_ios_fb_url:\s*iosInAppOverride/);
+  assert.match(
+    templateHtml,
+    /direct_ios_fb_url:\s*(?:iosInAppOverride|effectiveIosTrackingUrl)/,
+  );
 });
 
 test("admin article funnel lab only restores popup 3s iOS FB override from Shopee stage data", () => {
@@ -241,7 +247,7 @@ test("admin article funnel lab keeps TikTok popup 20s on direct launch urls inst
   );
   assert.match(
     templateHtml,
-    /const tiktokTarget = isPopup20s\s+\?\s+isIOS\s+\?\s+isInApp\s+\?\s+launchConfig\.direct_ios_fb_url \|\| tiktokBrowserTarget\s+:\s+tiktokBrowserTarget\s+:\s+isAndroid\s+\?\s+launchConfig\.direct_android_url \|\|\s+launchConfig\.direct_app_url \|\|\s+tiktokBrowserTarget\s+:\s+tiktokBrowserTarget/s,
+    /const tiktokAndroidBrowserTarget =\s+launchConfig\.direct_android_browser_url \|\| tiktokBrowserTarget;[\s\S]*?const tiktokTarget = isPopup20s\s+\?\s+isIOS\s+\?\s+isInApp\s+\?\s+launchConfig\.direct_ios_fb_url \|\| tiktokBrowserTarget\s+:\s+tiktokBrowserTarget\s+:\s+isAndroid\s+\?\s+tiktokAndroidBrowserTarget \|\|\s+launchConfig\.direct_android_url \|\|\s+launchConfig\.direct_app_url\s+:\s+tiktokBrowserTarget/s,
   );
 });
 
@@ -259,7 +265,7 @@ test("admin article funnel lab auto-wraps TikTok popup links with BAuo and fires
   );
   assert.match(
     templateHtml,
-    /direct_ios_fb_url: iosInAppOverride \|\| autoWrappedOneLink,/,
+    /direct_ios_fb_url: (?:explicitIosOverride \|\|\s+)?buildTikTokIosFacebookRedirectUrl\(\s+iosInAppOverride \|\| launchConfig\.direct_web_url \|\| autoWrappedOneLink,\s+\),/s,
   );
   assert.match(
     templateHtml,
@@ -465,4 +471,29 @@ test("lab editor explains the current Shopee 15s and TikTok 2s popup timing", ()
   assert.doesNotMatch(templateHtml, /Dùng 3 giây mặc định/);
   assert.doesNotMatch(templateHtml, /Link funnel 3 giây mặc định/);
   assert.doesNotMatch(templateHtml, /luồng 3 giây và 10 giây/);
+});
+test("loadDbLab hydrates affiliate defaults after applying saved state", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /Object\.assign\(state, nextState\);\s+hydrateAffiliateDefaults\(\);/);
+});
+
+test("hydrateAffiliateDefaults clears the legacy auto-filled TikTok iOS VT value", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /state\.popup20sIosFbUrl = ""/);
+  assert.match(templateHtml, /state\.popup20sAndroidUrl = tiktokAndroidVtUrl/);
+});
+test("hydrateAffiliateDefaults migrates any legacy TikTok VT value out of iPhone field", () => {
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, "..", "api", "templates", "admin-article-funnel-lab.html"),
+    "utf8",
+  );
+  assert.match(templateHtml, /isLegacyTikTokVtUrl/);
+  assert.match(templateHtml, /state\.popup20sAndroidUrl = savedTikTokIosVtUrl/);
+  assert.match(templateHtml, /state\.popup20sIosFbUrl = ""/);
 });

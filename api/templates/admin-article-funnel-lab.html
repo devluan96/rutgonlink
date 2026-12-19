@@ -3670,7 +3670,13 @@
                       <div class="hint">
                         Tùy chọn. Dán riêng link Shopee <code>opaanlp</code> cho popup 15 giây để Facebook iPhone đi web-first mà vẫn giữ tracking.
                       </div>
+                    </div>                    <div class="field">
+                      <label for="popup3sAndroidInput">Shopee Android affiliate / app link</label>
+                      <input id="popup3sAndroidInput" type="url" />
+                      <div class="hint">Optional Android-specific Shopee link. If empty, intent is generated from the main Shopee link.</div>
                     </div>
+
+
 
                     <div class="field">
                       <label for="popup20sInput">Popup TikTok 2 giây</label>
@@ -3718,11 +3724,18 @@
                         TikTok iPhone/Facebook App Store / tracking link
                       </label>
                       <input id="popup20sIosFbInput" type="url" />
+                      <div class="hint">Leave blank to generate the iPhone redirect from the TikTok link above. Missing u_code, user_id, unique_id, or similar affiliate fields cannot be reconstructed automatically.</div>
                       <div class="hint">
                         Tùy chọn. Dán link TikTok mở app tốt hơn cho iPhone trong
                         Facebook/Zalo, ưu tiên vt.tiktok.com hoặc onelink.
                       </div>
+                    </div>                    <div class="field">
+                      <label for="popup20sAndroidInput">TikTok Android / VT affiliate</label>
+                      <input id="popup20sAndroidInput" type="url" />
+                      <div class="hint">Optional Android-specific TikTok link, usually vt.tiktok.com.</div>
                     </div>
+
+
 
                     <div class="field">
                       <label for="popup300sInput">Popup 300 giây override</label>
@@ -4300,8 +4313,10 @@
             "https://shopee.vn/product/37251933/591989399?utm_source=admin-lab",
           enablePopup3s: true,
           popup3sIosFbUrl: "",
+          popup3sAndroidUrl: "",
           popup20sUrl: "",
           popup20sIosFbUrl: "",
+          popup20sAndroidUrl: "",
           popup300sUrl: "",
           overlayImage:
             "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80",
@@ -4455,8 +4470,10 @@
           baseUrlInput: document.getElementById("baseUrlInput"),
           enablePopup3sInput: document.getElementById("enablePopup3sInput"),
           popup3sIosFbInput: document.getElementById("popup3sIosFbInput"),
+          popup3sAndroidInput: document.getElementById("popup3sAndroidInput"),
           popup20sInput: document.getElementById("popup20sInput"),
           popup20sIosFbInput: document.getElementById("popup20sIosFbInput"),
+          popup20sAndroidInput: document.getElementById("popup20sAndroidInput"),
           popup300sInput: document.getElementById("popup300sInput"),
           shopeeAffiliateSourceSelect: document.getElementById(
             "shopeeAffiliateSourceSelect",
@@ -4823,14 +4840,75 @@
               changed = true;
             }
           }
-          if (!String(state.popup20sIosFbUrl || "").trim()) {
-            const tiktokIosLabVtUrl = String(
+          const savedTikTokIosVtUrl = String(
+            state.popup20sIosFbUrl || affiliatePresets.tiktokIosLabVtUrl || "",
+          ).trim();
+          const isLegacyTikTokVtUrl = /^https?:\/\/(?:www\.)?vt\.tiktok\.com\//i.test(
+            savedTikTokIosVtUrl,
+          );
+          if (isLegacyTikTokVtUrl) {
+            if (!String(state.popup20sAndroidUrl || "").trim()) {
+              state.popup20sAndroidUrl = savedTikTokIosVtUrl;
+              if (els.popup20sAndroidInput) {
+                els.popup20sAndroidInput.value = savedTikTokIosVtUrl;
+              }
+            }
+            state.popup20sIosFbUrl = "";
+            if (els.popup20sIosFbInput) {
+              els.popup20sIosFbInput.value = "";
+            }
+            changed = true;
+          }
+          if (!String(state.popup20sAndroidUrl || "").trim()) {
+            const tiktokAndroidVtUrl = String(
               affiliatePresets.tiktokIosLabVtUrl || "",
             ).trim();
-            if (tiktokIosLabVtUrl) {
-              state.popup20sIosFbUrl = tiktokIosLabVtUrl;
+            if (tiktokAndroidVtUrl) {
+              state.popup20sAndroidUrl = tiktokAndroidVtUrl;
+              if (els.popup20sAndroidInput) {
+                els.popup20sAndroidInput.value = tiktokAndroidVtUrl;
+              }
+              changed = true;
+            }
+          }
+          const tiktokProductUrl = String(state.popup20sUrl || "").trim();
+          if (
+            !String(state.popup20sIosFbUrl || "").trim() &&
+            extractTikTokProductId(tiktokProductUrl)
+          ) {
+            const tiktokIosRedirect = buildTikTokIosFacebookRedirectUrl(
+              tiktokProductUrl,
+            );
+            if (tiktokIosRedirect) {
+              state.popup20sIosFbUrl = tiktokIosRedirect;
               if (els.popup20sIosFbInput) {
-                els.popup20sIosFbInput.value = tiktokIosLabVtUrl;
+                els.popup20sIosFbInput.value = tiktokIosRedirect;
+              }
+              changed = true;
+            }
+          }
+          const shopeeProductUrl = String(state.baseUrl || "").trim();
+          const currentShopeeAndroidLink = String(
+            state.popup3sAndroidUrl || '',
+          ).trim();
+          const shouldHydrateShopeeAndroid =
+            !currentShopeeAndroidLink ||
+            /^intent:\/\/shopee\.vn\/product\//i.test(currentShopeeAndroidLink);
+          if (
+            shouldHydrateShopeeAndroid &&
+            detectTargetPlatform(shopeeProductUrl) === "shopee"
+          ) {
+            const shopeeAndroidTarget =
+              buildShopeeIosInAppWebUrl(shopeeProductUrl) || shopeeProductUrl;
+            const shopeeAndroidLink = buildAndroidIntentUrl(
+              shopeeAndroidTarget,
+              "com.shopee.vn",
+              shopeeProductUrl,
+            );
+            if (shopeeAndroidLink) {
+              state.popup3sAndroidUrl = shopeeAndroidLink;
+              if (els.popup3sAndroidInput) {
+                els.popup3sAndroidInput.value = shopeeAndroidLink;
               }
               changed = true;
             }
@@ -5884,6 +5962,7 @@
                 stage3sIosFbFallback ||
                 base.popup3sIosFbUrl,
             ),
+            popup3sAndroidUrl: String(source.popup3sAndroidUrl || source.popup_3s_android_url || overlay.popup_3s_android_url || base.popup3sAndroidUrl),
             popup20sUrl: String(
               source.popup20sUrl ||
                 source.popup5sUrl ||
@@ -5907,6 +5986,7 @@
                   : "") ||
                 base.popup20sIosFbUrl,
             ),
+            popup20sAndroidUrl: String(source.popup20sAndroidUrl || source.popup_20s_android_url || overlay.popup_20s_android_url || base.popup20sAndroidUrl),
             popup300sUrl: String(
               source.popup300sUrl ||
                 source.popup_300s_url ||
@@ -6156,6 +6236,11 @@
             title: state.title.trim(),
             description: getCurrentDescriptionValue(),
             enablePopup3s: state.enablePopup3s,
+            popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
+            popup_3s_android_url: state.popup3sAndroidUrl.trim(),
+            popup_20s_url: state.popup20sUrl.trim(),
+            popup_20s_ios_fb_url: state.popup20sIosFbUrl.trim(),
+            popup_20s_android_url: state.popup20sAndroidUrl.trim(),
             share_image: state.shareImage.trim(),
             group_label: state.groupLabel.trim(),
             group_url: state.groupUrl.trim(),
@@ -6170,8 +6255,10 @@
               popup_3s_enabled: state.enablePopup3s,
               popup_3s_url: state.baseUrl.trim(),
               popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
+              popup_3s_android_url: state.popup3sAndroidUrl.trim(),
               popup_20s_url: state.popup20sUrl.trim(),
               popup_20s_ios_fb_url: state.popup20sIosFbUrl.trim(),
+              popup_20s_android_url: state.popup20sAndroidUrl.trim(),
               popup_300s_url: state.popup300sUrl.trim(),
             },
             blocks: state.blocks.map((block) => ({
@@ -6703,6 +6790,7 @@
             if (requestId !== latestLabLoadRequestId) return;
             Object.keys(state).forEach((key) => delete state[key]);
             Object.assign(state, nextState);
+            hydrateAffiliateDefaults();
             sourceManagedDeepMode = false;
             selectedLabId = Number(item.id) || 0;
             pendingLabLoadId = 0;
@@ -7381,7 +7469,7 @@
             direct_app_url: targetUrl,
             direct_ios_url: targetUrl,
             direct_ios_fb_url: shopeeIosFbUrl,
-            direct_ios_browser_url: targetUrl,
+            direct_ios_browser_url: shopeeIosFbUrl,
             direct_android_url: targetUrl,
             direct_android_intent_url:
               platform === "shopee"
@@ -7489,19 +7577,34 @@
             const hasCanonicalTikTokProduct = Boolean(
               extractTikTokProductId(canonicalTikTokTarget),
             );
-            const iosInAppOverride = String(
-              hasCanonicalTikTokProduct ? "" : state.popup20sIosFbUrl || "",
-            ).trim();
+            const explicitIosOverride = String(state.popup20sIosFbUrl || "").trim();
+            const iosInAppOverride = hasCanonicalTikTokProduct
+              ? ""
+              : explicitIosOverride || String(
+                state.popup20sIosFbUrl || "",
+              ).trim();
             const autoWrappedOneLink = buildTikTokPopup20sOneLink(
               canonicalTikTokTarget,
             );
+            const explicitAndroidOverride = String(
+              state.popup20sAndroidUrl || "",
+            ).trim();
+            if (explicitAndroidOverride) {
+              configWithStageKey.direct_ios_browser_url = explicitAndroidOverride;
+            }
+            const androidTikTokTarget =
+              explicitAndroidOverride ||
+              autoWrappedOneLink ||
+              configWithStageKey.direct_android_url;
             return {
               ...configWithStageKey,
               direct_ios_fb_url: buildTikTokIosFacebookRedirectUrl(
-                iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
-              ),
-              direct_android_url:
-                autoWrappedOneLink || configWithStageKey.direct_android_url,
+                  iosInAppOverride || launchConfig.direct_web_url || autoWrappedOneLink,
+                ),
+              direct_android_url: androidTikTokTarget,
+              direct_android_browser_url:
+                explicitAndroidOverride ||
+                configWithStageKey.direct_android_browser_url || "",
             };
           }
           if (
@@ -7511,10 +7614,31 @@
             const iosInAppOverride = String(
               state.popup3sIosFbUrl || "",
             ).trim();
-            if (iosInAppOverride) {
+            const androidOverride = String(
+              state.popup3sAndroidUrl || "",
+            ).trim();
+            const persistedShopeeTrackingUrl = /^https:\/\/(?:www\.)?shopee\.vn\/opaanlp\//i.test(
+              String(configWithStageKey.direct_ios_fb_url || '').trim(),
+            )
+              ? String(configWithStageKey.direct_ios_fb_url || '').trim()
+              : '';
+            const effectiveIosTrackingUrl =
+              iosInAppOverride || persistedShopeeTrackingUrl;
+            if (effectiveIosTrackingUrl || androidOverride) {
               return {
                 ...configWithStageKey,
-                direct_ios_fb_url: iosInAppOverride,
+                direct_ios_fb_url:
+                  effectiveIosTrackingUrl || configWithStageKey.direct_ios_fb_url,
+                direct_ios_browser_url:
+                  effectiveIosTrackingUrl || configWithStageKey.direct_ios_browser_url,
+                direct_android_url: androidOverride || configWithStageKey.direct_android_url,
+                direct_android_intent_url: androidOverride
+                  ? buildAndroidIntentUrl(
+                      androidOverride,
+                      "com.shopee.vn",
+                      launchConfig.direct_web_url,
+                    )
+                  : configWithStageKey.direct_android_intent_url,
               };
             }
           }
@@ -7647,15 +7771,17 @@
               launchConfig.direct_ios_browser_url ||
               launchConfig.direct_web_url ||
               targetUrl;
+            const tiktokAndroidBrowserTarget =
+              launchConfig.direct_android_browser_url || tiktokBrowserTarget;
             const tiktokTarget = isPopup20s
               ? isIOS
                 ? isInApp
                   ? launchConfig.direct_ios_fb_url || tiktokBrowserTarget
                   : tiktokBrowserTarget
                 : isAndroid
-                  ? launchConfig.direct_android_url ||
-                    launchConfig.direct_app_url ||
-                    tiktokBrowserTarget
+                  ? tiktokAndroidBrowserTarget ||
+                    launchConfig.direct_android_url ||
+                    launchConfig.direct_app_url
                   : tiktokBrowserTarget
               : isIOS
                 ? isInApp
@@ -8841,8 +8967,10 @@
           els.baseUrlInput.value = state.baseUrl;
           els.enablePopup3sInput.checked = !!state.enablePopup3s;
           els.popup3sIosFbInput.value = state.popup3sIosFbUrl;
+          els.popup3sAndroidInput.value = state.popup3sAndroidUrl;
           els.popup20sInput.value = state.popup20sUrl;
           els.popup20sIosFbInput.value = state.popup20sIosFbUrl;
+          els.popup20sAndroidInput.value = state.popup20sAndroidUrl;
           els.popup300sInput.value = state.popup300sUrl;
           const show3sBtn = document.getElementById("show3sBtn");
           if (show3sBtn) {
@@ -9519,8 +9647,10 @@
           ["baseUrlInput", "baseUrl"],
           ["enablePopup3sInput", "enablePopup3s"],
           ["popup3sIosFbInput", "popup3sIosFbUrl"],
+          ["popup3sAndroidInput", "popup3sAndroidUrl"],
           ["popup20sInput", "popup20sUrl"],
           ["popup20sIosFbInput", "popup20sIosFbUrl"],
+          ["popup20sAndroidInput", "popup20sAndroidUrl"],
           ["popup300sInput", "popup300sUrl"],
           ["overlayImageInput", "overlayImage"],
           ["overlay20sImageInput", "overlay20sImage"],
@@ -9546,6 +9676,18 @@
                 : stateKey === "enablePopup3s"
                   ? !!rawValue
                 : rawValue;
+            if (stateKey === "popup20sUrl" && extractTikTokProductId(rawValue)) {
+              const generatedTikTokIosRedirect = buildTikTokIosFacebookRedirectUrl(rawValue);
+              if (
+                generatedTikTokIosRedirect &&
+                !String(state.popup20sIosFbUrl || "").trim()
+              ) {
+                state.popup20sIosFbUrl = generatedTikTokIosRedirect;
+                if (els.popup20sIosFbInput) {
+                  els.popup20sIosFbInput.value = generatedTikTokIosRedirect;
+                }
+              }
+            }
             if (stateKey === "title") {
               const currentLabName = String(
                 els.labNameInput?.value || "",
