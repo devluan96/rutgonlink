@@ -80,7 +80,10 @@ test("admin article funnel lab supports saved popup 3s opaanlp overrides and sha
     templateHtml,
     /normalizedStageKey === "3s"\s+&&\s+String\(launchConfig\.direct_platform \|\| ""\)\.trim\(\) === "shopee"/s,
   );
-  assert.match(templateHtml, /direct_ios_fb_url:\s*iosInAppOverride/);
+  assert.match(
+    templateHtml,
+    /direct_ios_fb_url:\s*(?:iosInAppOverride|effectiveIosTrackingUrl)/,
+  );
 });
 
 test("admin article funnel lab only restores popup 3s iOS FB override from Shopee stage data", () => {

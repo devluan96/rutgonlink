@@ -86,7 +86,10 @@ test("buildOverlayLaunchConfig keeps TikTok iOS in-app target app-first", () => 
     config.direct_ios_fb_url,
     "snssdk1233://aweme/detail/?aweme_id=1234567890123456789",
   );
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    originalUrl,
+  );
 });
 
 test("buildDirectLaunchConfig stays web-first for regular TikTok deeplink flow", () => {
@@ -95,7 +98,10 @@ test("buildDirectLaunchConfig stays web-first for regular TikTok deeplink flow",
 
   assert.equal(config.direct_platform, "tiktok");
   assert.equal(config.direct_ios_fb_url, originalUrl);
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    originalUrl,
+  );
 });
 
 test("buildOverlayLaunchConfig keeps TikTok short links as browser fallback", () => {
@@ -415,6 +421,7 @@ test("applyArticleFunnelStageDirectOverrides prefers the saved VT link for TikTo
     { popup20sAndroidUrl: androidVtUrl },
   );
   assert.equal(config.direct_android_url, androidVtUrl);
+  assert.equal(config.direct_ios_browser_url, androidVtUrl);
   assert.equal(config.direct_android_browser_url, androidVtUrl);
   assert.doesNotMatch(config.direct_android_url, /onelink\.me/);
 });
@@ -586,7 +593,10 @@ test("buildOverlayLaunchConfig builds Shopee Android intent config", () => {
     config.direct_ios_fb_url,
     "https://shopee.vn/opaanlp/37251933/591989399?__mobile__=1",
   );
-  assert.equal(config.direct_ios_browser_url, originalUrl);
+  assert.equal(
+    config.direct_ios_browser_url,
+    'https://shopee.vn/opaanlp/37251933/591989399?__mobile__=1',
+  );
 });
 
 test("buildDirectLaunchConfig keeps Shopee affiliate params on the FB iPhone web-first url", () => {

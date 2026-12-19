@@ -6720,6 +6720,13 @@ function buildDirectLaunchConfig(targetUrl) {
 
 function buildOverlayLaunchConfig(targetUrl) {
   const config = buildDirectLaunchConfig(targetUrl);
+  if (config.direct_platform === 'shopee') {
+    return {
+      ...config,
+      direct_ios_browser_url:
+        config.direct_ios_fb_url || config.direct_ios_browser_url,
+    };
+  }
   if (config.direct_platform === "tiktok") {
     const isTikTokProductTarget = isTikTokProductUrl(config.direct_web_url);
     const preferredIosUrl = isTikTokProductTarget
@@ -6771,15 +6778,15 @@ function applyArticleFunnelStageDirectOverrides(
         "",
     ).trim();
     const iosInAppOverride = String(
-      explicitIosOverride ||
-        (hasCanonicalTikTokProduct ? "" : persistedTikTokIosFbOverride),
+      hasCanonicalTikTokProduct
+        ? ""
+        : explicitIosOverride || persistedTikTokIosFbOverride,
     ).trim();
     const autoWrappedOneLink = buildTikTokPopup20sOneLink(
       canonicalTikTokTarget,
     );
     if (iosInAppOverride || autoWrappedOneLink || canonicalTikTokTarget) {
-      config.direct_ios_fb_url = explicitIosOverride ||
-        buildTikTokIosFacebookRedirectUrl(
+      config.direct_ios_fb_url = buildTikTokIosFacebookRedirectUrl(
           iosInAppOverride || config.direct_web_url || autoWrappedOneLink,
         );
     }
@@ -6788,6 +6795,9 @@ function applyArticleFunnelStageDirectOverrides(
         sourceConfig.popup_20s_android_url ||
         "",
     ).trim();
+    if (explicitAndroidBrowserOverride) {
+      config.direct_ios_browser_url = explicitAndroidBrowserOverride;
+    }
     if (autoWrappedOneLink) {
       const androidTikTokTarget =
         explicitAndroidBrowserOverride || autoWrappedOneLink;
@@ -6820,8 +6830,16 @@ function applyArticleFunnelStageDirectOverrides(
         overlay.popup_3s_android_url ||
         "",
     ).trim();
-    if (iosInAppOverride) {
-      config.direct_ios_fb_url = iosInAppOverride;
+    const persistedShopeeTrackingUrl = /^https:\/\/(?:www\.)?shopee\.vn\/opaanlp\//i.test(
+      String(config.direct_ios_fb_url || '').trim(),
+    )
+      ? String(config.direct_ios_fb_url || '').trim()
+      : '';
+    const effectiveIosTrackingUrl =
+      iosInAppOverride || persistedShopeeTrackingUrl;
+    if (effectiveIosTrackingUrl) {
+      config.direct_ios_fb_url = effectiveIosTrackingUrl;
+      config.direct_ios_browser_url = effectiveIosTrackingUrl;
     }
     if (androidOverride) {
       config.direct_android_url = androidOverride;
@@ -7684,6 +7702,13 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
     title: String(config.title || "").trim() || "Article preview",
     description: String(config.description || config.desc || "").trim(),
     enablePopup3s,
+    popup_3s_url: String(config.popup_3s_url || config.popup3sUrl || overlay.popup_3s_url || config.baseUrl || "").trim(),
+    popup_3s_ios_fb_url: String(config.popup_3s_ios_fb_url || config.popup3sIosFbUrl || overlay.popup_3s_ios_fb_url || "").trim(),
+    popup_3s_android_url: String(config.popup_3s_android_url || config.popup3sAndroidUrl || overlay.popup_3s_android_url || "").trim(),
+    popup_20s_url: String(config.popup_20s_url || config.popup20sUrl || overlay.popup_20s_url || overlay.popup_5s_url || "").trim(),
+    popup_20s_ios_fb_url: String(config.popup_20s_ios_fb_url || config.popup20sIosFbUrl || overlay.popup_20s_ios_fb_url || "").trim(),
+    popup_20s_android_url: String(config.popup_20s_android_url || config.popup20sAndroidUrl || overlay.popup_20s_android_url || "").trim(),
+    popup_300s_url: String(config.popup_300s_url || config.popup300sUrl || overlay.popup_300s_url || "").trim(),
     share_image: shareImage,
     overlay_image: overlayImage,
     group_label: String(
@@ -9028,12 +9053,21 @@ ${ogImageTag}
     tryOpenExternalBrowserFromFacebook();
   });
 
+  function getPopupDismissCookieScope() {
+    var routeScope = String(trackingRouteSlug || '').trim();
+    if (routeScope) return routeScope;
+    try {
+      return String(window.location.pathname || '').trim() || 'article';
+    } catch (_) {
+      return 'article';
+    }
+  }
   function getPopupDismissCookieName(stageKey) {
-    return 'popup_closed_' + encodeURIComponent(String(stageKey || ''));
+    return 'popup_closed_' + encodeURIComponent(getPopupDismissCookieScope()) + '_' + encodeURIComponent(String(stageKey || ''));
   }
 
   function getPopupDismissStorageKey(stageKey) {
-    return 'popup_closed_until_' + encodeURIComponent(String(stageKey || ''));
+    return 'popup_closed_until_' + encodeURIComponent(getPopupDismissCookieScope()) + '_' + encodeURIComponent(String(stageKey || ''));
   }
 
   function getNextVietnamMidnightTimestamp(nowMs) {
@@ -9051,17 +9085,7 @@ ${ogImageTag}
     ) - vnOffsetMs;
   }
 
-  function shouldBypassPopupDismissal(stageKey) {
-    var stage = getStageByKey(stageKey);
-    return Boolean(
-      stage &&
-      String(stage.stage_key || '') === '20s' &&
-      String(stage.direct_platform || '').toLowerCase() === 'tiktok'
-    );
-  }
-
   function getPopupDismissUntil(stageKey) {
-    if (shouldBypassPopupDismissal(stageKey)) return 0;
     var cookieKey = getPopupDismissCookieName(stageKey) + '=';
     var hasCookie = document.cookie
       .split(';')
@@ -9082,7 +9106,6 @@ ${ogImageTag}
   }
 
   function setPopupDismissCookie(stageKey) {
-    if (shouldBypassPopupDismissal(stageKey)) return;
     var expiresAt = new Date(getNextVietnamMidnightTimestamp(Date.now()));
     document.cookie =
       getPopupDismissCookieName(stageKey) +
@@ -9100,7 +9123,6 @@ ${ogImageTag}
   }
 
   function hasPopupDismissCookie(stageKey) {
-    if (shouldBypassPopupDismissal(stageKey)) return false;
     return getPopupDismissUntil(stageKey) > Date.now();
   }
 

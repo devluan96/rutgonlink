@@ -466,7 +466,7 @@ test("buildArticleFunnelPreviewPage prefers TikTok browser redirects for Android
   );
 });
 
-test("buildArticleFunnelPreviewPage keeps one-day dismiss cookies except for TikTok affiliate popup 20s", () => {
+test("buildArticleFunnelPreviewPage keeps one-day dismiss cookies for both affiliate popups", () => {
   const html = __testUtils.buildArticleFunnelPreviewPage(
     {
       title: "Demo",
@@ -492,7 +492,11 @@ test("buildArticleFunnelPreviewPage keeps one-day dismiss cookies except for Tik
 
   assert.match(
     html,
-    /function getPopupDismissCookieName\(stageKey\) \{\s+return 'popup_closed_' \+ encodeURIComponent\(String\(stageKey \|\| ''\)\);\s+\}/s,
+    /function getPopupDismissCookieScope\(\) \{[\s\S]*?trackingRouteSlug[\s\S]*?window\.location\.pathname/s,
+  );
+  assert.match(
+    html,
+    /function getPopupDismissCookieName\(stageKey\) \{\s+return 'popup_closed_' \+ encodeURIComponent\(getPopupDismissCookieScope\(\)\) \+ '_' \+ encodeURIComponent\(String\(stageKey \|\| ''\)\);/s,
   );
   assert.match(
     html,
@@ -504,11 +508,11 @@ test("buildArticleFunnelPreviewPage keeps one-day dismiss cookies except for Tik
   );
   assert.match(
     html,
-    /function setPopupDismissCookie\(stageKey\) \{\s+if \(shouldBypassPopupDismissal\(stageKey\)\) return;\s+var expiresAt = new Date\(getNextVietnamMidnightTimestamp\(Date\.now\(\)\)\);/s,
+    /function setPopupDismissCookie\(stageKey\) \{\s+var expiresAt = new Date\(getNextVietnamMidnightTimestamp\(Date\.now\(\)\)\);/s,
   );
   assert.match(
     html,
-    /function getPopupDismissStorageKey\(stageKey\) \{\s+return 'popup_closed_until_' \+ encodeURIComponent\(String\(stageKey \|\| ''\)\);\s+\}/s,
+    /function getPopupDismissStorageKey\(stageKey\) \{\s+return 'popup_closed_until_' \+ encodeURIComponent\(getPopupDismissCookieScope\(\)\) \+ '_' \+ encodeURIComponent\(String\(stageKey \|\| ''\)\);/s,
   );
   assert.match(
     html,
@@ -516,12 +520,10 @@ test("buildArticleFunnelPreviewPage keeps one-day dismiss cookies except for Tik
   );
   assert.match(
     html,
-    /function shouldBypassPopupDismissal\(stageKey\) \{\s+var stage = getStageByKey\(stageKey\);\s+return Boolean\(\s+stage &&\s+String\(stage\.stage_key \|\| ''\) === '20s' &&\s+String\(stage\.direct_platform \|\| ''\)\.toLowerCase\(\) === 'tiktok'\s+\);\s+\}/s,
+    /function hasPopupDismissCookie\(stageKey\) \{\s+return getPopupDismissUntil\(stageKey\) > Date\.now\(\);/s,
   );
-  assert.match(
-    html,
-    /function hasPopupDismissCookie\(stageKey\) \{\s+if \(shouldBypassPopupDismissal\(stageKey\)\) return false;/s,
-  );
+  assert.doesNotMatch(html, /shouldBypassPopupDismissal/);
+
 });
 
 test("buildArticleFunnelPopupTestUrl produces a usable signed test url", () => {
