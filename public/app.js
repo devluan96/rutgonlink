@@ -6179,13 +6179,26 @@ function renderFacebookPosts(posts, page) {
       </div>
       <div class="facebook-post-row-actions">
         ${post.permalink_url ? `<a href="${escapeHtml(post.permalink_url)}" target="_blank" rel="noopener noreferrer">Mở</a>` : ""}
-        <button type="button" data-facebook-post-action="edit">Sửa</button>
+        <button type="button" data-facebook-post-action="edit">Sửa</button><button type="button" data-facebook-post-action="comments">Bình luận</button><button type="button" data-facebook-post-action="add-comments">Thêm bình luận</button>
         <button type="button" data-facebook-post-action="delete">Xóa</button>
         ${facebookPublisherState.pages.length > 1 ? `<button type="button" data-facebook-post-action="delete-all">X&#x00f3;a tr&#x00ean m&#x1ecdi Page</button>` : ""}
       </div>
     </article>`;
     })
     .join("");
+  list.querySelectorAll("[data-facebook-post-action=add-comments]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const row = button.closest("[data-facebook-post-id]");
+      const post = posts.find((item) => String(item.id) === row?.dataset.facebookPostId);
+      if (post && row) openFacebookCommentComposer(row, page, post);
+    });
+  });  list.querySelectorAll("[data-facebook-post-action=comments]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const row = button.closest("[data-facebook-post-id]");
+      const post = posts.find((item) => String(item.id) === row?.dataset.facebookPostId);
+      if (post && row) void toggleFacebookPostComments(row, page, post);
+    });
+  });
   list.onclick = (event) => {
     const button = event.target.closest("[data-facebook-post-action]");
     const row = event.target.closest("[data-facebook-post-id]");
@@ -6194,6 +6207,7 @@ function renderFacebookPosts(posts, page) {
       (item) => String(item.id) === row.dataset.facebookPostId,
     );
     if (!post) return;
+    if (["comments", "add-comments"].includes(button.dataset.facebookPostAction)) return;
     if (button.dataset.facebookPostAction === "edit")
       void openFacebookPostEditModal(
         page.id,
@@ -6397,6 +6411,131 @@ async function saveFacebookPostEdit() {
   }
 }
 
+function openFacebookCommentComposer(row, page, post) {
+  const existing = row.querySelector(".facebook-comment-composer");
+  if (existing) { existing.remove(); return; }
+  const composer = document.createElement("div");
+  composer.className = "facebook-comment-composer";
+  composer.innerHTML = `
+    <label class="facebook-field-label">Nội dung bình luận <span class="facebook-field-hint">(mỗi dòng là một bình luận)</span></label>
+    <textarea class="facebook-textarea facebook-comment-compose-input" rows="3" maxlength="160000" placeholder="Bình luận 1\nBình luận 2"></textarea>
+    <div class="facebook-comment-composer-actions">
+      <button type="button" data-facebook-comment-compose="current">Đăng vào Page này</button>
+      ${facebookPublisherState.pages.length > 1 ? '<button type="button" data-facebook-comment-compose="all">Đăng trên mọi Page</button>' : ""}
+    </div>`;
+  row.appendChild(composer);
+  composer.querySelector("textarea")?.focus();
+  composer.onclick = (event) => {
+    const button = event.target.closest("[data-facebook-comment-compose]");
+    if (!button) return;
+    void submitFacebookCommentsForPost(row, page, post, button.dataset.facebookCommentCompose === "all");
+  };
+}
+
+async function submitFacebookCommentsForPost(row, currentPage, post, acrossPages) {
+  const composer = row.querySelector(".facebook-comment-composer");
+  const textarea = composer?.querySelector("textarea");
+  const comments = String(textarea?.value || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 20);
+  if (!comments.length) return toast("Hãy nhập ít nhất một bình luận.", "error");
+  const confirmed = await showConfirmDialog({
+    title: acrossPages ? "Đăng bình luận trên mọi Page" : "Đăng bình luận",
+    message: acrossPages ? "Đăng các bình luận này vào bài tương ứng trên mọi Page đã kết nối?" : "Đăng các bình luận này vào bài trên Page hiện tại?",
+    note: "Mỗi dòng sẽ được đăng thành một bình luận riêng.",
+    confirmLabel: "Đăng bình luận",
+    tone: "primary",
+  });
+  if (!confirmed) return;
+  const items = [{ pageId: currentPage.id, postId: post.id }];
+  if (acrossPages) {
+    const message = String(post.message || "").trim();
+    const otherPages = facebookPublisherState.pages.filter((page) => String(page.id) !== String(currentPage.id));
+    for (const page of otherPages) {
+      try {
+        const response = await fetch("/api/facebook/posts?pageId=" + encodeURIComponent(page.id) + "&limit=100&includeViews=0", { credentials: "same-origin" });
+        const payload = await response.json().catch(() => ({}));
+        const match = (payload.posts || []).find((candidate) => String(candidate.message || "").trim() === message);
+        if (match) items.push({ pageId: page.id, postId: match.id });
+      } catch (_) {}
+    }
+  }
+  const button = event?.target?.closest?.("button");
+  try {
+    const response = await fetch("/api/facebook/posts/comments/add-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items, comments }) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không thêm được bình luận.");
+    const posted = (payload.results || []).reduce((total, result) => total + Number(result.posted || 0), 0);
+    composer.remove();
+    toast("Đã thêm " + posted + " bình luận trên " + (payload.results || []).filter((result) => result.ok).length + " Page.", "success");
+    void loadFacebookPosts();
+  } catch (error) { toast(error.message || "Không thêm được bình luận.", "error"); }
+}
+async function toggleFacebookPostComments(row, page, post) {
+  const existing = row.querySelector(".facebook-post-comments");
+  if (existing) { existing.remove(); return; }
+  const panel = document.createElement("div");
+  panel.className = "facebook-post-comments";
+  panel.innerHTML = '<div class="facebook-history-empty">Dang tai binh luan...</div>';
+  row.appendChild(panel);
+  try {
+    const query = new URLSearchParams({ pageId: String(page.id), postId: String(post.id), limit: "100" });
+    const response = await fetch("/api/facebook/posts/comments?" + query.toString(), { credentials: "same-origin" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Khong tai duoc binh luan.");
+    const comments = Array.isArray(payload.comments) ? payload.comments : [];
+    panel.innerHTML = comments.length ? comments.map((comment) => `
+      <div class="facebook-comment-row" data-facebook-comment-id="${escapeHtml(comment.id)}">
+        <div><strong>${escapeHtml(comment.from?.name || "Nguoi dung Facebook")}</strong><span>${escapeHtml(comment.message || "(khong co noi dung)")}</span></div>
+        <button type="button" data-facebook-comment-action="delete">Xoa</button>
+        ${facebookPublisherState.pages.length > 1 ? '<button type="button" data-facebook-comment-action="delete-all">Xoa tren moi Page</button>' : ""}
+      </div>`).join("") : '<div class="facebook-history-empty">Bai dang nay chua co binh luan.</div>';
+    panel.onclick = (event) => {
+      const button = event.target.closest("[data-facebook-comment-action]");
+      const commentRow = event.target.closest("[data-facebook-comment-id]");
+      if (!button || !commentRow) return;
+      const comment = comments.find((item) => String(item.id) === commentRow.dataset.facebookCommentId);
+      if (!comment) return;
+      if (button.dataset.facebookCommentAction === "delete-all") void deleteFacebookCommentAcrossPages(post, page, comment);
+      else void deleteFacebookComment(page.id, comment.id, panel);
+    };
+  } catch (error) { panel.innerHTML = `<div class="facebook-history-empty">${escapeHtml(error.message)}</div>`; }
+}
+
+async function deleteFacebookComment(pageId, commentId, panel) {
+  const confirmed = await showConfirmDialog({ title: "Xoa binh luan", message: "Ban co chac muon xoa binh luan nay?", note: "Thao tac nay khong the hoan tac.", confirmLabel: "Xoa binh luan", tone: "danger" });
+  if (!confirmed) return;
+  const response = await fetch("/api/facebook/comments", { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ pageId, commentId }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return toast(payload.message || "Khong xoa duoc binh luan.", "error");
+  panel?.remove();
+  toast("Da xoa binh luan.", "success");
+}
+
+async function deleteFacebookCommentAcrossPages(post, currentPage, comment) {
+  const confirmed = await showConfirmDialog({ title: "Xoa binh luan tren moi Page", message: "Tim va xoa binh luan cung noi dung tren tat ca Page da ket noi?", note: "BocLink se doi chieu bai dang, noi dung va nguoi viet tren tung Page.", confirmLabel: "Xoa tren moi Page", tone: "danger" });
+  if (!confirmed) return;
+  const items = [{ pageId: currentPage.id, commentId: comment.id }];
+  const message = String(post.message || "").trim();
+  const commentText = String(comment.message || "").trim();
+  const authorId = String(comment.from?.id || "").trim();
+  const others = facebookPublisherState.pages.filter((page) => String(page.id) !== String(currentPage.id));
+  for (const page of others) {
+    try {
+      const postsResponse = await fetch("/api/facebook/posts?pageId=" + encodeURIComponent(page.id) + "&limit=100&includeViews=0", { credentials: "same-origin" });
+      const postsPayload = await postsResponse.json().catch(() => ({}));
+      const matchPost = (postsPayload.posts || []).find((candidate) => String(candidate.message || "").trim() === message);
+      if (!matchPost) continue;
+      const commentsResponse = await fetch("/api/facebook/posts/comments?pageId=" + encodeURIComponent(page.id) + "&postId=" + encodeURIComponent(matchPost.id) + "&limit=100", { credentials: "same-origin" });
+      const commentsPayload = await commentsResponse.json().catch(() => ({}));
+      const matchComment = (commentsPayload.comments || []).find((candidate) => String(candidate.message || "").trim() === commentText && (!candidate.from?.id || String(candidate.from.id) === String(page.id)));
+      if (matchComment) items.push({ pageId: page.id, commentId: matchComment.id });
+    } catch (_) {}
+  }
+  const response = await fetch("/api/facebook/comments/delete-many", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return toast(payload.message || "Khong xoa duoc binh luan tren cac Page.", "error");
+  toast("Da xoa binh luan tren " + (payload.results || []).filter((result) => result.ok).length + " Page.", "success");
+  void loadFacebookPosts();
+}
 async function deleteFacebookPost(pageId, postId) {
   const confirmed = await showConfirmDialog({
     title: "X\u00f3a b\u00e0i \u0111\u0103ng",

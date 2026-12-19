@@ -894,6 +894,81 @@ app.get("/api/facebook/posts", requireFacebookPublisher, async (req, res) => {
   }
 });
 
+app.get("/api/facebook/posts/comments", requireFacebookPublisher, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.query.pageId);
+    const postId = String(req.query.postId || "").trim();
+    if (!page || !postId) return res.status(400).json({ message: "Missing Page or post for comments." });
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 100);
+    const query = new URLSearchParams({ fields: "id,message,created_time,from,permalink_url,is_hidden", limit: String(limit), access_token: getFacebookPageToken(page) });
+    const payload = await graphRequest("/" + encodeURIComponent(postId) + "/comments?" + query.toString());
+    return res.json({ page: { id: page.id, name: page.name }, comments: Array.isArray(payload.data) ? payload.data : [], paging: payload.paging || null });
+  } catch (error) { console.error("[facebook/post-comments]", error.message); return res.status(502).json({ message: error.message || "Could not load Facebook comments." }); }
+});
+
+app.post("/api/facebook/posts/comments", requireFacebookPublisher, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId);
+    const postId = String(req.body?.postId || "").trim();
+    const comments = Array.isArray(req.body?.comments)
+      ? req.body.comments.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 20)
+      : [];
+    if (!page || !postId) return res.status(400).json({ message: "Missing Page or post for comments." });
+    if (!comments.length) return res.status(400).json({ message: "Add at least one comment." });
+    if (comments.some((comment) => comment.length > 8000)) return res.status(422).json({ message: "Each comment must be 8000 characters or fewer." });
+    const result = await postFacebookCommentsWithRetry(postId, comments, getFacebookPageToken(page), 2);
+    const ok = result.posted > 0 && !result.error;
+    return res.status(ok ? 200 : 502).json({ message: ok ? "Comments added." : "Some comments could not be added.", pageId: page.id, pageName: page.name, postId, posted: result.posted, commentIds: result.commentIds, error: result.error?.message || null });
+  } catch (error) {
+    console.error("[facebook/post-comments/add]", error.message);
+    return res.status(502).json({ message: error.message || "Could not add Facebook comments." });
+  }
+});
+
+app.post("/api/facebook/posts/comments/add-many", requireFacebookPublisher, async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
+  const comments = Array.isArray(req.body?.comments)
+    ? req.body.comments.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 20)
+    : [];
+  if (!items.length) return res.status(400).json({ message: "No posts selected." });
+  if (!comments.length) return res.status(400).json({ message: "Add at least one comment." });
+  if (comments.some((comment) => comment.length > 8000)) return res.status(422).json({ message: "Each comment must be 8000 characters or fewer." });
+  const results = await mapWithConcurrency(items, 3, async (item) => {
+    const { page } = getFacebookPageForUser(req.currentUser, item.pageId);
+    const postId = String(item.postId || "").trim();
+    if (!page || !postId) return { pageId: item.pageId || null, postId, ok: false, posted: 0, error: "Invalid Page or post_id." };
+    try {
+      const result = await postFacebookCommentsWithRetry(postId, comments, getFacebookPageToken(page), 2);
+      return { pageId: page.id, pageName: page.name, postId, ok: result.posted > 0 && !result.error, posted: result.posted, commentIds: result.commentIds, error: result.error?.message || null };
+    } catch (error) { return { pageId: page.id, pageName: page.name, postId, ok: false, posted: 0, error: error.message }; }
+  });
+  const succeeded = results.filter((item) => item.ok);
+  return res.status(succeeded.length ? 200 : 502).json({ message: succeeded.length === results.length ? "Comments added on all selected Pages." : "Comments added on some Pages.", results });
+});
+app.delete("/api/facebook/comments", requireFacebookPublisher, async (req, res) => {
+  try {
+    const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId || req.query.pageId);
+    const commentId = String(req.body?.commentId || req.query.commentId || "").trim();
+    if (!page || !commentId) return res.status(400).json({ message: "Missing Page or comment to delete." });
+    await graphRequest("/" + encodeURIComponent(commentId) + "?access_token=" + encodeURIComponent(getFacebookPageToken(page)), { method: "DELETE" });
+    return res.json({ message: "Comment deleted.", pageId: page.id, commentId });
+  } catch (error) { console.error("[facebook/comments/delete]", error.message); return res.status(502).json({ message: error.message || "Could not delete Facebook comment." }); }
+});
+
+app.post("/api/facebook/comments/delete-many", requireFacebookPublisher, async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
+  if (!items.length) return res.status(400).json({ message: "No comments to delete." });
+  const results = [];
+  for (const item of items) {
+    const { page } = getFacebookPageForUser(req.currentUser, item.pageId);
+    const commentId = String(item.commentId || "").trim();
+    if (!page || !commentId) { results.push({ pageId: item.pageId || null, commentId, ok: false, error: "Invalid Page or comment_id." }); continue; }
+    try { await graphRequest("/" + encodeURIComponent(commentId) + "?access_token=" + encodeURIComponent(getFacebookPageToken(page)), { method: "DELETE" }); results.push({ pageId: page.id, pageName: page.name, commentId, ok: true }); }
+    catch (error) { results.push({ pageId: page.id, pageName: page.name, commentId, ok: false, error: error.message }); }
+  }
+  const failed = results.filter((item) => !item.ok);
+  return res.status(failed.length === results.length ? 502 : 200).json({ message: failed.length ? "Some comments were deleted." : "Comments deleted on the selected Pages.", results });
+});
 app.post("/api/facebook/posts/update", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
   try {
     const { page } = getFacebookPageForUser(req.currentUser, req.body?.pageId);
