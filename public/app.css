@@ -20743,4 +20743,13 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
   #appScreen .topbar .tb-right {
     margin-left: auto;
   }
-}
+}.facebook-post-comments { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.facebook-comment-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg3); }
+.facebook-comment-row > div { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.facebook-comment-row strong { color: var(--text); font-size: 11px; }
+.facebook-comment-row span { color: var(--text2); font-size: 11px; overflow-wrap: anywhere; }
+.facebook-comment-row button { border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--border)); border-radius: 8px; padding: 6px 8px; background: transparent; color: var(--danger); font-size: 10px; font-weight: 800; cursor: pointer; }.facebook-comment-composer { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; padding: 12px; border: 1px solid var(--accent-border); border-radius: 12px; background: var(--accent-surface-soft); }
+.facebook-comment-compose-input { min-height: 82px; height: auto; resize: vertical; }
+.facebook-comment-composer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.facebook-comment-composer-actions button { min-height: 32px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); color: var(--accent-strong); font-size: 11px; font-weight: 800; cursor: pointer; }
+.facebook-comment-composer-actions button:last-child { background: var(--accent-base); color: var(--accent-contrast); border-color: var(--accent-base); }
