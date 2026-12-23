@@ -1602,6 +1602,10 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
       }
+       .field[hidden] {
+         display: none !important;
+       }
+
 
       .field {
         display: grid;
@@ -3424,6 +3428,7 @@
                     <label for="labNameInput">Tên lab hiện tại</label>
                     <input id="labNameInput" type="text" />
                   </div>
+
                 </div>
                 <div class="action-bar compact" id="workspaceActionBar">
                   <div class="action-row primary-actions">
@@ -3540,6 +3545,19 @@
                     </div>
                   </div>
                   <div class="field" style="margin-top: 14px">
+                    <label for="labTypeSelect">Loại link LAB</label>
+                    <select id="labTypeSelect">
+                      <option value="news">Link tin tức</option>
+                      <option value="movie_review">Link LAB review phim</option>
+                    </select>
+                    <div class="hint">Review phim sẽ hiển thị video YouTube/Facebook bằng iframe.</div>
+                  </div>
+                  <div class="field" style="margin-top: 14px" id="reviewVideoField">
+                    <label for="reviewVideoUrlInput">Link video review phim</label>
+                    <input id="reviewVideoUrlInput" type="url" placeholder="https://www.youtube.com/watch?v=... hoặc https://www.facebook.com/..." />
+                    <div class="hint">Dán link YouTube hoặc Facebook. Hệ thống tự chuyển sang iframe khi preview/publish.</div>
+                  </div>
+                  <div class="field" style="margin-top: 14px" id="sourceImportField">
                     <label for="sourceImportUrlInput">URL nguồn để lấy nhanh</label>
                     <input id="sourceImportUrlInput" type="url" />
                     <div class="quick-fill">
@@ -4303,6 +4321,8 @@
         }
 
         const defaultState = {
+          labType: "news",
+          reviewVideoUrl: "",
           referenceSourceUrl: "",
           sourceDomain: "",
           slug: "2026/06/26/ha-noi-24",
@@ -4438,6 +4458,7 @@
           workspaceActionBar: document.getElementById("workspaceActionBar"),
           uiLanguageSelect: document.getElementById("uiLanguageSelect"),
           sourceImportUrlInput: document.getElementById("sourceImportUrlInput"),
+          sourceImportField: document.getElementById("sourceImportField"),
           importSourceUrlBtn: document.getElementById("importSourceUrlBtn"),
           sourceImportMeta: document.getElementById("sourceImportMeta"),
           sourceDomainInput: document.getElementById("sourceDomainInput"),
@@ -4451,6 +4472,9 @@
           ),
           labSelect: document.getElementById("labSelect"),
           labNameInput: document.getElementById("labNameInput"),
+          labTypeSelect: document.getElementById("labTypeSelect"),
+          reviewVideoField: document.getElementById("reviewVideoField"),
+          reviewVideoUrlInput: document.getElementById("reviewVideoUrlInput"),
           labMeta: document.getElementById("labMeta"),
           workspaceStatusStrip: document.getElementById("workspaceStatusStrip"),
           labDebugPanel: document.getElementById("labDebugPanel"),
@@ -5176,6 +5200,22 @@
           const rawUrl = String(els.sourceImportUrlInput?.value || "").trim();
           if (!rawUrl) {
             showToast("Nhập URL nguồn trước");
+            return;
+          }
+          const reviewEmbedUrl =
+            state.labType === "movie_review"
+              ? normalizeArticleFunnelVideoEmbedUrl(rawUrl)
+              : "";
+          if (reviewEmbedUrl) {
+            state.referenceSourceUrl = rawUrl;
+            state.reviewVideoUrl = reviewEmbedUrl;
+            syncReviewVideoBlock();
+            clearGeneratedPreviewLink();
+            clearGeneratedPublishedLink();
+            render();
+            saveState();
+            setSourceImportStatus("Đã lấy link video YouTube/Facebook và tạo iframe.", "");
+            showToast("Đã thêm video review dạng iframe");
             return;
           }
           try {
@@ -5919,8 +5959,12 @@
               ? ""
               : rawShareImage;
 
+          const normalizedLabType = String(source.lab_type || source.labType || base.labType || "news").trim() === "movie_review" ? "movie_review" : "news";
+          const normalizedReviewVideoUrl = normalizeArticleFunnelVideoEmbedUrl(source.review_video_url || source.reviewVideoUrl || "");
           return {
             ...base,
+            labType: normalizedLabType,
+            reviewVideoUrl: normalizedReviewVideoUrl,
             sourceDomain: String(
               source.sourceDomain ||
                 source.source_domain ||
@@ -6127,6 +6171,50 @@
             .join("");
         }
 
+        function normalizeArticleFunnelVideoEmbedUrl(input = "") {
+          const rawUrl = String(input || "").trim();
+          if (!rawUrl) return "";
+          let url;
+          try {
+            url = new URL(rawUrl);
+          } catch {
+            return "";
+          }
+          if (!/^https?:$/.test(url.protocol)) return "";
+          const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+          if ((hostname === "youtube.com" || hostname === "m.youtube.com" || hostname === "youtu.be")) {
+            let videoId = "";
+            if (hostname === "youtu.be") videoId = url.pathname.split("/").filter(Boolean)[0] || "";
+            else if (url.pathname === "/watch") videoId = url.searchParams.get("v") || "";
+            else if (url.pathname.startsWith("/shorts/")) videoId = url.pathname.split("/")[2] || "";
+            else if (url.pathname.startsWith("/embed/")) videoId = url.pathname.split("/")[2] || "";
+            videoId = videoId.replace(/[^a-zA-Z0-9_-]/g, "");
+            return videoId ? `https://www.youtube.com/embed/${videoId}` : "";
+          }
+          if (hostname === "facebook.com" || hostname === "m.facebook.com" || hostname === "fb.watch") {
+            return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url.toString())}&show_text=false`;
+          }
+          return url.toString();
+        }
+
+        function syncReviewVideoBlock() {
+          if (!state || state.labType !== "movie_review") return;
+          const normalizedUrl = normalizeArticleFunnelVideoEmbedUrl(state.reviewVideoUrl);
+          state.reviewVideoUrl = normalizedUrl;
+          if (!normalizedUrl) return;
+          const existing = state.blocks.find((block) => block.type === "video-embed");
+          if (existing) {
+            existing.src = normalizedUrl;
+            return;
+          }
+          state.blocks.unshift({
+            id: newId(),
+            type: "video-embed",
+            text: "",
+            src: normalizedUrl,
+            caption: "",
+          });
+        }
         function normalizeBlock(block) {
           const allowedTypes = new Set([
             "paragraph",
@@ -6235,6 +6323,8 @@
             reference_source_url: String(state.referenceSourceUrl || "").trim(),
             title: state.title.trim(),
             description: getCurrentDescriptionValue(),
+            lab_type: state.labType,
+            review_video_url: normalizeArticleFunnelVideoEmbedUrl(state.reviewVideoUrl),
             enablePopup3s: state.enablePopup3s,
             popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
             popup_3s_android_url: state.popup3sAndroidUrl.trim(),
@@ -8947,6 +9037,7 @@
 
         function syncFields() {
           syncAutoSlugFromTitle();
+          syncReviewVideoBlock();
           slugEditedManually = false;
           if (!els.labNameInput.value) {
             const activeLab = labItems.find(
@@ -8961,6 +9052,11 @@
             state.sourceDomain ||
             "";
           els.sourceImportUrlInput.value = state.referenceSourceUrl || "";
+          els.labTypeSelect.value = state.labType || "news";
+          els.reviewVideoUrlInput.value = state.reviewVideoUrl || "";
+          const isMovieReview = (state.labType || "news") === "movie_review";
+          els.reviewVideoField.hidden = !isMovieReview;
+          els.sourceImportField.hidden = isMovieReview;
           els.slugInput.value = state.slug;
           els.titleInput.value = state.title;
           els.descriptionInput.value = state.description;
@@ -9640,6 +9736,8 @@
 
         [
           ["sourceDomainInput", "sourceDomain"],
+          ["labTypeSelect", "labType"],
+          ["reviewVideoUrlInput", "reviewVideoUrl"],
           ["sourceImportUrlInput", "referenceSourceUrl"],
           ["slugInput", "slug"],
           ["titleInput", "title"],
@@ -9663,7 +9761,9 @@
         ].forEach(([elementKey, stateKey]) => {
           const input = els[elementKey];
           input.addEventListener(
-            elementKey === "enablePopup3sInput" ? "change" : "input",
+            elementKey === "enablePopup3sInput" || elementKey === "labTypeSelect"
+              ? "change"
+              : "input",
             () => {
             const rawValue =
               elementKey === "enablePopup3sInput"
@@ -9687,6 +9787,19 @@
                   els.popup20sIosFbInput.value = generatedTikTokIosRedirect;
                 }
               }
+            }
+            if (stateKey === "reviewVideoUrl") {
+              state.reviewVideoUrl = normalizeArticleFunnelVideoEmbedUrl(rawValue);
+              syncReviewVideoBlock();
+              render();
+              saveState();
+              return;
+            }
+            if (stateKey === "labType") {
+              state.labType = rawValue === "movie_review" ? "movie_review" : "news";
+              render();
+              saveState();
+              return;
             }
             if (stateKey === "title") {
               const currentLabName = String(

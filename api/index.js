@@ -7588,15 +7588,59 @@ function normalizeArticleFunnelBlocks(blocks) {
   ]);
   if (!Array.isArray(blocks)) return [];
   return blocks
-    .map((block) => ({
-      type: allowedTypes.has(String(block?.type || ""))
+    .map((block) => {
+      const type = allowedTypes.has(String(block?.type || ""))
         ? String(block.type)
-        : "image",
-      text: String(block?.text || ""),
-      src: String(block?.src || "").trim(),
-      caption: String(block?.caption || "").trim(),
-    }))
+        : "image";
+      return {
+        type,
+        text: String(block?.text || ""),
+        src:
+          type === "video-embed"
+            ? normalizeArticleFunnelVideoEmbedUrl(block?.src || "")
+            : String(block?.src || "").trim(),
+        caption: String(block?.caption || "").trim(),
+      };
+    })
     .filter((block) => block.type === "paragraph" || block.src);
+}
+
+function normalizeArticleFunnelVideoEmbedUrl(input = "") {
+  const rawUrl = String(input || "").trim();
+  if (!rawUrl) return "";
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return "";
+  }
+  if (!/^https?:$/.test(url.protocol)) return "";
+  const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+  const isYouTube = hostname === "youtube.com" || hostname === "m.youtube.com" || hostname === "youtu.be";
+  if (isYouTube) {
+    let videoId = "";
+    if (hostname === "youtu.be") {
+      videoId = url.pathname.split("/").filter(Boolean)[0] || "";
+    } else if (url.pathname === "/watch") {
+      videoId = url.searchParams.get("v") || "";
+    } else if (url.pathname.startsWith("/shorts/")) {
+      videoId = url.pathname.split("/")[2] || "";
+    } else if (url.pathname.startsWith("/embed/")) {
+      videoId = url.pathname.split("/")[2] || "";
+    }
+    videoId = videoId.replace(/[^a-zA-Z0-9_-]/g, "");
+    return videoId ? `https://www.youtube.com/embed/${videoId}` : "";
+  }
+  const isFacebook =
+    hostname === "facebook.com" ||
+    hostname === "m.facebook.com" ||
+    hostname === "fb.watch";
+  if (isFacebook) {
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(
+      url.toString(),
+    )}&show_text=false`;
+  }
+  return url.toString();
 }
 
 function normalizeArticleFunnelPreviewSlug(input = "") {
@@ -7763,7 +7807,31 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
     return true;
   };
 
+  const normalizedLabType =
+    String(config.lab_type || config.labType || "news").trim() ===
+    "movie_review"
+      ? "movie_review"
+      : "news";
+  const normalizedReviewVideoUrl = normalizeArticleFunnelVideoEmbedUrl(
+    config.review_video_url || config.reviewVideoUrl || "",
+  );
+  const normalizedBlocks = normalizeArticleFunnelBlocks(config.blocks);
+  if (
+    normalizedLabType === "movie_review" &&
+    normalizedReviewVideoUrl &&
+    !normalizedBlocks.some((block) => block.type === "video-embed")
+  ) {
+    normalizedBlocks.unshift({
+      type: "video-embed",
+      text: "",
+      src: normalizedReviewVideoUrl,
+      caption: "",
+    });
+  }
+
   return {
+    lab_type: normalizedLabType,
+    review_video_url: normalizedReviewVideoUrl,
     source_domain: String(
       config.sourceDomain || config.source_domain || "",
     ).trim(),
@@ -7794,7 +7862,7 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
       config.backup_label || config.backupLabel || "Page phu",
     ).trim(),
     backup_url: String(config.backup_url || config.backupUrl || "").trim(),
-    blocks: normalizeArticleFunnelBlocks(config.blocks),
+    blocks: normalizedBlocks,
     stages: normalizedStages
       .map((stage) => {
         const normalizedStageKey =
@@ -15423,6 +15491,7 @@ module.exports.__testUtils = {
   buildArticleFunnelPopupTestUrl,
   isArticleFunnelPopupTestRequestAllowed,
   normalizeArticleFunnelPreviewConfig,
+  normalizeArticleFunnelVideoEmbedUrl,
   normalizeArticleFunnelStageKey,
   resolveArticleFunnelConfig,
   shouldUseArticleFunnelInlineLaunch,
