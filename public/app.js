@@ -6687,7 +6687,18 @@ function toggleAllFacebookPages(checked) {
   syncFacebookPublisherSelection();
 }
 
-async function loadFacebookPages() {
+let facebookPagesPromise = null;
+
+async function loadFacebookPages({ force = false } = {}) {
+  if (facebookPagesPromise && !force) return facebookPagesPromise;
+  facebookPagesPromise = loadFacebookPagesRequest();
+  try {
+    return await facebookPagesPromise;
+  } finally {
+    facebookPagesPromise = null;
+  }
+}
+async function loadFacebookPagesRequest() {
   const status = document.getElementById("facebookConnectionStatus");
   const connectButton = document.getElementById("facebookConnectButton");
   if (status) status.classList.add("is-loading");
@@ -7334,7 +7345,7 @@ function initFacebookPublisher() {
   loadFacebookLocalHistory();
   if (facebookPublisherState.initialized) {
     if (refreshAfterOAuth)
-      window.setTimeout(() => void loadFacebookPages(), 350);
+      window.setTimeout(() => void loadFacebookPages({ force: true }), 350);
     return;
   }
   facebookPublisherState.initialized = true;
@@ -7429,11 +7440,18 @@ function navigate(page, el) {
   syncPrimaryNavigationState(page);
   if (page === "links") applyLinkFilters();
   if (page === "create") syncCreateSubtabUI();
+  if (page === "create") {
+    void loadAvailableDomains().then(() => {
+      if (!document.getElementById("page-create")?.classList.contains("active")) return;
+      if (document.getElementById("createFormArea_domain")) {
+        updateCreateDomainDisplay("createFormArea");
+      }
+    });
+  }
   if (page === "links") syncLinksSubtabUI();
   if (page === "qr") renderQrPage();
   if (page === "facebook") {
     initFacebookPublisher();
-    void loadFacebookPages();
   }
   if (page === "bio") renderBioPage();
   if (page === "team") renderTeamPage();
@@ -16215,7 +16233,6 @@ window.addEventListener("popstate", () => {
 window.addEventListener("load", () => {
   if (getAppPageFromLocation() === "facebook") {
     initFacebookPublisher();
-    void loadFacebookPages();
   }
 });
 
@@ -16240,12 +16257,10 @@ window.addEventListener("hashchange", () => {
     if (d.user) {
       user = d.user;
       updateIntegrationUI();
-      await loadAvailableDomains();
       showApp();
     } else {
       syncLabSharedSettingsStorageFromUser();
       updateIntegrationUI();
-      await loadAvailableDomains();
       if (isDirectAppPath(location.pathname)) {
         redirectToLoginPage(location.pathname);
         return;
