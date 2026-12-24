@@ -161,7 +161,8 @@ CREATE TABLE IF NOT EXISTS links (
   user_id            BIGINT REFERENCES users(id) ON DELETE SET NULL,
   guest_session_id   TEXT,
   created_at         TIMESTAMPTZ DEFAULT NOW(),
-  clicks             INTEGER DEFAULT 0
+  clicks             INTEGER DEFAULT 0,
+  is_pinned          BOOLEAN DEFAULT FALSE
 );
 
 ALTER TABLE links ADD COLUMN IF NOT EXISTS guest_session_id TEXT;
@@ -170,6 +171,7 @@ ALTER TABLE links ADD COLUMN IF NOT EXISTS domain_hostname TEXT;
 ALTER TABLE links ADD COLUMN IF NOT EXISTS workspace_id BIGINT REFERENCES workspaces(id) ON DELETE SET NULL;
 ALTER TABLE links ADD COLUMN IF NOT EXISTS template_id BIGINT;
 ALTER TABLE links ADD COLUMN IF NOT EXISTS created_from_template BOOLEAN DEFAULT FALSE;
+ALTER TABLE links ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_links_short_code ON links(short_code);
 CREATE INDEX IF NOT EXISTS idx_links_alias ON links(alias);

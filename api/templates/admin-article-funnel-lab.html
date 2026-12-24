@@ -279,6 +279,32 @@
         font-size: 18px;
         line-height: 1.2;
       }
+      .lab-type-badge {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        margin-top: 6px;
+        padding: 4px 8px;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.12);
+        color: #fbbf24;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .lab-home-card.is-pinned {
+        border-color: rgba(96, 165, 250, 0.58);
+        box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.12), var(--shadow);
+      }
+
+      .pin-btn.is-pinned {
+        border-color: rgba(96, 165, 250, 0.6);
+        color: #bfdbfe;
+        background: rgba(59, 130, 246, 0.14);
+      }
 
       .lab-home-meta {
         color: var(--muted);
@@ -4323,6 +4349,7 @@
         const defaultState = {
           labType: "news",
           reviewVideoUrl: "",
+          isPinned: false,
           referenceSourceUrl: "",
           sourceDomain: "",
           slug: "2026/06/26/ha-noi-24",
@@ -5965,6 +5992,7 @@
             ...base,
             labType: normalizedLabType,
             reviewVideoUrl: normalizedReviewVideoUrl,
+            isPinned: Boolean(source.is_pinned ?? source.isPinned ?? base.isPinned),
             sourceDomain: String(
               source.sourceDomain ||
                 source.source_domain ||
@@ -6325,6 +6353,7 @@
             description: getCurrentDescriptionValue(),
             lab_type: state.labType,
             review_video_url: normalizeArticleFunnelVideoEmbedUrl(state.reviewVideoUrl),
+            is_pinned: Boolean(state.isPinned),
             enablePopup3s: state.enablePopup3s,
             popup_3s_ios_fb_url: state.popup3sIosFbUrl.trim(),
             popup_3s_android_url: state.popup3sAndroidUrl.trim(),
@@ -6668,11 +6697,38 @@
           scheduleEmbedHeightSync();
         }
 
+        async function toggleLabPinned(labId, nextPinned) {
+          const normalizedId = Number(labId || 0);
+          if (!normalizedId) return;
+          try {
+            const response = await fetch(
+              `/api/admin/article-funnel-labs/${normalizedId}/pin`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ is_pinned: Boolean(nextPinned) }),
+              },
+            );
+            if (!response.ok) throw new Error("lab_pin_failed");
+            const data = await response.json();
+            const item = labItems.find((entry) => Number(entry.id) === normalizedId);
+            if (item) item.is_pinned = Boolean(data.is_pinned);
+            renderLabHomeList();
+            showToast(nextPinned ? "Đã ghim lab" : "Đã bỏ ghim lab");
+          } catch {
+            showToast("Không cập nhật được trạng thái ghim lab");
+          }
+        }
         function renderLabHomeList() {
           const items = Array.isArray(labItems) ? labItems : [];
+          const sortedItems = [...items].sort((a, b) => {
+            const pinOrder = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+            if (pinOrder) return pinOrder;
+            return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+          });
           const compactListView = embedMode && embedView === "list";
           pruneSelectedLabIds();
-          els.labHomeList.innerHTML = items
+          els.labHomeList.innerHTML = sortedItems
             .map((item) => {
               const itemId = Number(item.id || 0);
               const isChecked = selectedLabIds.has(itemId);
@@ -6693,9 +6749,15 @@
               const publishedTest20sUrl = String(
                 item.published_test_20s_url || "",
               ).trim();
+              const isMovieReview = item.lab_type === "movie_review";
+              const isPinned = Boolean(item.is_pinned);
+              const typeBadge = isMovieReview
+                ? '<span class="lab-type-badge">Review phim</span>'
+                : "";
               const detailsMarkup = `
                 <div class="section-kicker">${cardKicker}</div>
                 <h3>${cardTitle}</h3>
+                ${typeBadge}
                 <div class="lab-home-meta">
                   <div>${publishedText}</div>
                   <div>${escapeHtml(clickText)}</div>
@@ -6713,6 +6775,9 @@
               `;
               const actionMarkup = `
                 <div class="lab-home-actions">
+                  <button class="ghost-btn pin-btn${isPinned ? " is-pinned" : ""}" type="button" data-pin-lab="${item.id}" data-pinned="${isPinned ? "true" : "false"}" aria-pressed="${isPinned ? "true" : "false"}">
+                    ${isPinned ? "Bỏ ghim" : "Ghim"}
+                  </button>
                   <button class="ghost-btn" type="button" data-republish-lab="${item.id}">
                     ${item.published_route_slug ? "Republish" : "Publish"}
                   </button>
@@ -6732,7 +6797,7 @@
               `;
               if (compactListView) {
                 return `
-                  <article class="lab-home-card">
+                  <article class="lab-home-card${isPinned ? " is-pinned" : ""}">
                     <div class="lab-home-card-main">
                       <div class="lab-home-card-top">
                         ${selectionMarkup}
@@ -6744,7 +6809,7 @@
                 `;
               }
               return `
-                <article class="lab-home-card">
+                <article class="lab-home-card${isPinned ? " is-pinned" : ""}">
                   <div class="lab-home-card-main">
                     <div class="lab-home-card-top">
                       ${selectionMarkup}
@@ -9036,6 +9101,10 @@
         }
 
         function syncFields() {
+          const isMovieReview = (state.labType || "news") === "movie_review";
+          if (isMovieReview) {
+            state.sourceDomain = "phimtronbo.cloud";
+          }
           syncAutoSlugFromTitle();
           syncReviewVideoBlock();
           slugEditedManually = false;
@@ -9054,7 +9123,6 @@
           els.sourceImportUrlInput.value = state.referenceSourceUrl || "";
           els.labTypeSelect.value = state.labType || "news";
           els.reviewVideoUrlInput.value = state.reviewVideoUrl || "";
-          const isMovieReview = (state.labType || "news") === "movie_review";
           els.reviewVideoField.hidden = !isMovieReview;
           els.sourceImportField.hidden = isMovieReview;
           els.slugInput.value = state.slug;
@@ -9866,6 +9934,14 @@
           deleteLabIds(getSelectedLabIdList());
         });
         els.labHomeList.addEventListener("click", (event) => {
+          const pinButton = event.target.closest("[data-pin-lab]");
+          if (pinButton) {
+            toggleLabPinned(
+              pinButton.dataset.pinLab || "",
+              pinButton.dataset.pinned !== "true",
+            );
+            return;
+          }
           const republishButton = event.target.closest("[data-republish-lab]");
           if (republishButton) {
             republishLabItem(

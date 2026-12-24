@@ -1223,6 +1223,8 @@ app.get(
             published_url: publishedUrl,
             published_test_20s_url: publishedTest20sUrl,
             domain_hostname: publishedDomainHostname || "",
+            lab_type: configJson.lab_type || "news",
+            is_pinned: Boolean(configJson.is_pinned),
             affiliate_clicks: Math.max(Number(item.affiliate_clicks) || 0, 0),
             created_by_user_id: item.created_by_user_id || null,
             created_at: item.created_at || null,
@@ -1294,6 +1296,8 @@ app.get(
           published_url: publishedUrl,
           published_test_20s_url: publishedTest20sUrl,
           domain_hostname: publishedDomainHostname || "",
+          lab_type: configJson.lab_type || "news",
+          is_pinned: Boolean(configJson.is_pinned),
           affiliate_clicks: Math.max(Number(row.affiliate_clicks) || 0, 0),
           created_by_user_id: row.created_by_user_id || null,
           created_at: row.created_at || null,
@@ -1394,6 +1398,34 @@ app.put(
     } catch (error) {
       console.error("[article-funnel-labs/update]", error);
       return res.status(500).json({ error: "Khong the luu lab" });
+    }
+  },
+);
+app.patch(
+  "/api/admin/article-funnel-labs/:id/pin",
+  requireArticleFunnelLab,
+  async (req, res) => {
+    try {
+      const database = await getDb();
+      const existingLab = await database.getArticleFunnelLabById(req.params.id);
+      if (!existingLab) {
+        return res.status(404).json({ error: "Khong tim thay lab" });
+      }
+      if (!canManageArticleFunnelLab(req.currentUser, existingLab)) {
+        return res.status(403).json({ error: "Khong co quyen sua lab nay" });
+      }
+      const configJson = normalizeArticleFunnelLabConfigJson(existingLab.config_json);
+      const isPinned = Boolean(req.body?.is_pinned ?? req.body?.isPinned);
+      const row = await database.updateArticleFunnelLab(req.params.id, {
+        config_json: {
+          ...configJson,
+          is_pinned: isPinned,
+        },
+      });
+      return res.json({ ok: true, item: row, is_pinned: isPinned });
+    } catch (error) {
+      console.error("[article-funnel-labs/pin]", error);
+      return res.status(500).json({ error: "Khong the cap nhat ghim lab" });
     }
   },
 );
@@ -7832,6 +7864,7 @@ function normalizeArticleFunnelPreviewConfig(input, resolvedStages = null) {
   return {
     lab_type: normalizedLabType,
     review_video_url: normalizedReviewVideoUrl,
+    is_pinned: Boolean(config.is_pinned || config.isPinned),
     source_domain: String(
       config.sourceDomain || config.source_domain || "",
     ).trim(),
@@ -12575,7 +12608,7 @@ app.get("/api/links", async (req, res) => {
     const user = await resolveUser(req);
     const userId = user?.id || null;
     const guestSessionId = user ? null : req.guestSessionId;
-    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 50);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
     const includeLabs = !!user && canUseArticleFunnelLab(user);
     const [recentLinks, recentLabs] = await Promise.all([
       database.getRecentLinks(userId, guestSessionId, {
@@ -12585,57 +12618,74 @@ app.get("/api/links", async (req, res) => {
       includeLabs
         ? database.listArticleFunnelLabs({
             createdByUserId: user.id,
+            limit,
           })
         : Promise.resolve([]),
     ]);
-    res.json({
-      totalLinks: recentLinks.length,
-      recent: recentLinks.map((link) => ({
-        ...link,
-        short_url: buildLinkShortUrl(link, publicBaseUrl),
-      })),
-      labs: recentLabs.slice(0, limit).map((item) => {
-        const configJson = normalizeArticleFunnelLabConfigJson(
-          item.config_json,
-        );
-        const referenceSourceUrl = String(
-          configJson.reference_source_url ||
-            configJson.referenceSourceUrl ||
-            configJson.original_url ||
-            "",
-        ).trim();
-        const platformKey =
-          inferAffiliatePlatformFromUrl(referenceSourceUrl) || "generic";
-        return {
-          id: item.id,
-          name: item.name || `Lab ${item.id}`,
-          title: item.title || "",
-          published_route_slug: item.published_route_slug || "",
-          published_url: item.published_route_slug
-            ? buildArticleFunnelPublicUrl(
+    const recentItems = recentLinks.map((link) => ({
+      ...link,
+      _kind: "standard",
+      short_url: buildLinkShortUrl(link, publicBaseUrl),
+    }));
+    const labItems = recentLabs.slice(0, limit).map((item) => {
+      const configJson = normalizeArticleFunnelLabConfigJson(item.config_json);
+      const referenceSourceUrl = String(
+        configJson.reference_source_url ||
+          configJson.referenceSourceUrl ||
+          configJson.original_url ||
+          "",
+      ).trim();
+      const platformKey =
+        inferAffiliatePlatformFromUrl(referenceSourceUrl) || "generic";
+      return {
+        id: item.id,
+        name: item.name || `Lab ${item.id}`,
+        title: item.title || "",
+        published_route_slug: item.published_route_slug || "",
+        published_url: item.published_route_slug
+          ? buildArticleFunnelPublicUrl(
+              item.published_route_slug,
+              normalizeDomainHost(configJson.source_domain),
+              publicBaseUrl,
+            )
+          : "",
+        published_test_20s_url:
+          item.published_route_slug && hasArticleFunnelStage(configJson, "20s")
+            ? buildArticleFunnelPopupTestUrl(
                 item.published_route_slug,
                 normalizeDomainHost(configJson.source_domain),
                 publicBaseUrl,
+                "20s",
+                Date.now() + ARTICLE_FUNNEL_POPUP_TEST_TOKEN_TTL_MS,
               )
             : "",
-          published_test_20s_url:
-            item.published_route_slug &&
-            hasArticleFunnelStage(configJson, "20s")
-              ? buildArticleFunnelPopupTestUrl(
-                  item.published_route_slug,
-                  normalizeDomainHost(configJson.source_domain),
-                  publicBaseUrl,
-                  "20s",
-                  Date.now() + ARTICLE_FUNNEL_POPUP_TEST_TOKEN_TTL_MS,
-                )
-              : "",
-          affiliate_clicks: Math.max(Number(item.affiliate_clicks) || 0, 0),
-          reference_source_url: referenceSourceUrl,
-          platform_key: platformKey,
-          created_at: item.created_at || null,
-          updated_at: item.updated_at || item.created_at || null,
-        };
-      }),
+        affiliate_clicks: Math.max(Number(item.affiliate_clicks) || 0, 0),
+        reference_source_url: referenceSourceUrl,
+        platform_key: platformKey,
+        is_pinned: Boolean(configJson.is_pinned || configJson.isPinned),
+        created_at: item.created_at || null,
+        updated_at: item.updated_at || item.created_at || null,
+        _kind: "lab",
+      };
+    });
+    const combinedItems = [...recentItems, ...labItems]
+      .sort((a, b) => {
+        const pinnedDelta = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+        if (pinnedDelta !== 0) return pinnedDelta;
+        return (
+          new Date(b.created_at || b.updated_at || 0).getTime() -
+          new Date(a.created_at || a.updated_at || 0).getTime()
+        );
+      })
+      .slice(0, limit);
+    res.json({
+      totalLinks: combinedItems.length,
+      recent: combinedItems
+        .filter((item) => item._kind === "standard")
+        .map(({ _kind, ...item }) => item),
+      labs: combinedItems
+        .filter((item) => item._kind === "lab")
+        .map(({ _kind, ...item }) => item),
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -12668,6 +12718,27 @@ app.get("/api/links/:id", async (req, res) => {
   }
 });
 
+app.patch("/api/links/:id/pin", async (req, res) => {
+  try {
+    const database = await getDb();
+    const user = await resolveUser(req);
+    const guestSessionId = user ? null : req.guestSessionId;
+    if (!user && !guestSessionId) return res.status(401).json({ error: "Chua dang nhap" });
+    const link = await database.getLinkById(Number(req.params.id));
+    if (!link) return res.status(404).json({ error: "Khong tim thay link" });
+    const isAdmin = user?.role === "admin" || isAdminEmail(user?.email);
+    const isGuestOwner = !!guestSessionId && !link.user_id && link.guest_session_id === guestSessionId;
+    if (!isAdmin && !isGuestOwner && link.user_id !== user?.id) {
+      return res.status(403).json({ error: "Khong co quyen ghim link nay" });
+    }
+    const isPinned = Boolean(req.body?.is_pinned ?? req.body?.isPinned);
+    await database.updateLink(link.id, { is_pinned: isPinned });
+    return res.json({ ok: true, is_pinned: isPinned });
+  } catch (error) {
+    console.error("[links/pin]", error);
+    return res.status(500).json({ error: "Khong the cap nhat ghim link" });
+  }
+});
 app.patch("/api/links/:id", async (req, res) => {
   try {
     const database = await getDb();

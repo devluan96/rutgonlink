@@ -24,7 +24,7 @@ const AUTO_ALIAS_MAX_LENGTH = 90;
 const RECENT_STATS_WINDOW_DAYS = 7;
 const DEFAULT_STATS_RANGE_DAYS = 1;
 const ALLOWED_STATS_RANGE_DAYS = new Set([1, 7, 14]);
-const LINKS_PAGE_FETCH_LIMIT = 50;
+const LINKS_PAGE_FETCH_LIMIT = 100;
 const BILLING_DATA_CACHE_TTL_MS = 60000;
 const ACCOUNT_LOGIN_EVENTS_CACHE_TTL_MS = 60000;
 const PERSISTED_STATS_CACHE_VERSION = "v1";
@@ -195,7 +195,7 @@ const articleFunnelLabPendingOpenIdStorageKey =
   "rutgonlink-lab-pending-open-id";
 const articleFunnelLabDebugStorageKey = "rutgonlink-lab-debug";
 const articleFunnelLabSrcdocAssetUrl =
-  "/article-funnel-lab-srcdoc.js?v=20261223-review-video-v5";
+  "/article-funnel-lab-srcdoc.js?v=20261224-review-pin-v2";
 const linksSubtabStorageKey = "rutgonlink-links-subtab";
 let createSubtab =
   localStorage.getItem(createSubtabStorageKey) === "lab" ? "lab" : "standard";
@@ -11993,8 +11993,7 @@ async function loadLinksData({
       standardLinks.some((link) => Number(link.id) === Number(id)),
     ),
   );
-  const totalLinks =
-    Number(payload?.totalLinks || standardLinks.length || 0) + linkLabs.length;
+  const totalLinks = unifiedLinkRows.length;
   setNavigationLinkCount(totalLinks);
   const countLabel = document.getElementById("linkCountLabel");
   if (countLabel) countLabel.textContent = totalLinks.toLocaleString();
@@ -12688,13 +12687,14 @@ function renderTable(arr) {
         link?._rowKey || `${isLab ? "lab" : "link"}-${linkId || shortLabel}`,
       );
       const isSelected = !isLab && selectedLinkIds.has(linkId);
+      const isPinned = Boolean(link?.is_pinned);
       const displayTitle = String(
         link?.og_title ||
           link?.name ||
           shortLabel ||
           (isLab ? `Lab ${linkId}` : `Link ${linkId}`),
       ).trim();
-      return `<tr data-row-key="${rowKey}" data-link-id="${isLab ? "" : linkId}" class="${isSelected ? "is-selected" : ""}${isLab ? " is-lab-row" : ""}">
+      return `<tr data-row-key="${rowKey}" data-link-id="${isLab ? "" : linkId}" class="${isSelected ? "is-selected" : ""}${isLab ? " is-lab-row" : ""}${isPinned ? " is-pinned-row" : ""}">
         <td class="td-check">
           <label class="tbl-check">
             <input type="checkbox" ${isLab ? "disabled" : ""} ${isSelected ? "checked" : ""} onchange="toggleLinkSelection(${linkId}, this.checked)"/>
@@ -12709,6 +12709,7 @@ function renderTable(arr) {
         <td style="color:var(--text3)">${date || "—"}</td>
         <td class="td-actions links-actions"><div class="links-actions-grid">
           <button class="btn-cp link-copy-primary" onclick="copyClip('${shortUrl}')" title="Copy link" aria-label="Sao chép link">📋</button>
+          <button class="btn-cp link-pin-btn ${isPinned ? "is-pinned" : ""}" onclick="toggleUnifiedLinkPin('${isLab ? "lab" : "link"}', ${linkId}, this)" title="${isPinned ? "Bỏ ghim" : "Ghim link"}" aria-label="${isPinned ? "Bỏ ghim" : "Ghim link"}">${isPinned ? "📌" : "📍"}</button>
           ${
             isLab
               ? `<button class="btn-cp" onclick="openExistingLabInCreateEditor(${linkId})" style="color:var(--brand)" title="Sửa lab" aria-label="Sửa link lab">✏️</button>`
@@ -12727,6 +12728,44 @@ function renderTable(arr) {
   syncLinkBulkToolbar(currentFilteredLinks);
 }
 
+async function toggleUnifiedLinkPin(kind, id, button = null) {
+  const normalizedId = Number(id || 0);
+  if (!Number.isInteger(normalizedId) || normalizedId <= 0) return;
+  const isLab = kind === "lab";
+  const row = unifiedLinkRows.find(
+    (item) => (item?._kind || "standard") === (isLab ? "lab" : "standard") && Number(item?.id) === normalizedId,
+  );
+  if (!row) return;
+  const nextPinned = !Boolean(row.is_pinned);
+  if (button) button.disabled = true;
+  try {
+    const endpoint = isLab
+      ? `/api/admin/article-funnel-labs/${normalizedId}/pin`
+      : `/api/links/${normalizedId}/pin`;
+    const response = await fetch(endpoint, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_pinned: nextPinned }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload?.error || "Khong the cap nhat ghim");
+    if (isLab) {
+      const lab = linkLabs.find((item) => Number(item?.id) === normalizedId);
+      if (lab) lab.is_pinned = Boolean(payload.is_pinned ?? nextPinned);
+    } else {
+      const link = standardLinks.find((item) => Number(item?.id) === normalizedId);
+      if (link) link.is_pinned = Boolean(payload.is_pinned ?? nextPinned);
+    }
+    unifiedLinkRows = buildUnifiedLinkRows(standardLinks, linkLabs);
+    renderLinksOverview();
+    applyLinkFilters();
+    toast(nextPinned ? "Da ghim link" : "Da bo ghim link", "ok");
+  } catch (error) {
+    toast(error?.message || "Khong the cap nhat ghim", "err");
+  } finally {
+    if (button?.isConnected) button.disabled = false;
+  }
+}
 function toggleOriginalLinkExpand(linkKey) {
   const normalizedKey = String(linkKey || "").trim();
   if (!normalizedKey) return;
@@ -13124,6 +13163,8 @@ function getUnifiedLinkRowPlatform(link) {
 
 function sortUnifiedLinkRows(rows = []) {
   return rows.slice().sort((a, b) => {
+    const pinnedDelta = Number(Boolean(b?.is_pinned)) - Number(Boolean(a?.is_pinned));
+    if (pinnedDelta !== 0) return pinnedDelta;
     const bTime = new Date(b?.created_at || b?.updated_at || 0).getTime() || 0;
     const aTime = new Date(a?.created_at || a?.updated_at || 0).getTime() || 0;
     if (bTime !== aTime) return bTime - aTime;
@@ -13153,6 +13194,7 @@ function buildUnifiedLinkRows(recentLinks = [], labs = []) {
     published_route_slug: String(lab.published_route_slug || "").trim(),
     published_test_20s_url: String(lab.published_test_20s_url || "").trim(),
     platform_key: String(lab.platform_key || "generic").trim() || "generic",
+    is_pinned: Boolean(lab.is_pinned),
     name: String(lab.name || "").trim(),
     _kind: "lab",
     _rowKey: `lab-${Number(lab.id)}`,
