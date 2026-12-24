@@ -11137,6 +11137,8 @@
         align-items: center;
         justify-content: center;
       }
+      #page-links .links-actions-grid button[title="Ghim link"],
+      #page-links .links-actions-grid button[title="Bỏ ghim"],
       #page-links .links-actions-grid button[title="Copy link"],
       #page-links .links-actions-grid button[title="Chỉnh sửa"],
       #page-links .links-actions-grid button[title="Sửa lab"],
@@ -11144,7 +11146,20 @@
       #page-links .links-actions-grid [data-lab-publish-action] {
         font-size: 0;
       }
-      #page-links .links-actions-grid button[title="Copy link"]::before,
+      #page-links .links-actions-grid button[title="Ghim link"]::before,
+      #page-links .links-actions-grid button[title="Bỏ ghim"]::before {
+        content: "📍";
+        width: auto;
+        height: auto;
+        font-size: 14px;
+        line-height: 1;
+        background: none;
+        mask: none;
+        -webkit-mask: none;
+      }
+      #page-links .links-actions-grid button[title="Bỏ ghim"]::before {
+        content: "📌";
+      }      #page-links .links-actions-grid button[title="Copy link"]::before,
       #page-links .links-actions-grid button[title="Chỉnh sửa"]::before,
       #page-links .links-actions-grid button[title="Sửa lab"]::before,
       #page-links .links-actions-grid .btn-del::before,
@@ -12736,6 +12751,14 @@ html[data-theme="dark"] #page-dashboard .dashboard-secondary-action {
   gap: 6px;
 }
 
+.links-unified-card tbody tr.is-pinned-row { background: rgba(105, 181, 24, 0.06); }
+
+#page-links .links-actions-grid .link-pin-btn.is-pinned {
+  color: var(--green, #65a30d);
+  border-color: rgba(101, 163, 13, 0.35);
+  background: rgba(101, 163, 13, 0.10);
+}
+
 #page-links .links-actions-grid .link-copy-primary {
   width: 38px;
   min-width: 38px;
@@ -13666,7 +13689,7 @@ html[data-theme="dark"] #page-links .links-actions-grid .link-copy-primary {
 
 #page-links .links-actions-grid {
   display: grid;
-  grid-template-columns: 88px 32px 32px;
+  grid-template-columns: 88px 32px 32px 32px;
   gap: 6px;
   align-items: center;
   justify-content: start;
@@ -13915,7 +13938,7 @@ html[data-theme="dark"] #page-links .links-filter-group .chip.active {
 
   #page-links .links-actions-grid {
     width: 100%;
-    grid-template-columns: minmax(0, 1fr) 40px 40px;
+    grid-template-columns: minmax(0, 1fr) 40px 40px 40px;
     gap: 8px;
   }
 

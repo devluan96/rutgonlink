@@ -24,6 +24,7 @@ test("review lab converts Facebook video links to the Facebook iframe plugin", (
 test("review lab config keeps the selected type and normalized iframe block", () => {
   const config = __testUtils.normalizeArticleFunnelPreviewConfig({
     lab_type: "movie_review",
+    is_pinned: true,
     review_video_url: "https://youtu.be/abc123XYZ89",
     blocks: [
       {
@@ -35,6 +36,7 @@ test("review lab config keeps the selected type and normalized iframe block", ()
   });
 
   assert.equal(config.lab_type, "movie_review");
+  assert.equal(config.is_pinned, true);
   assert.equal(config.review_video_url, "https://www.youtube.com/embed/abc123XYZ89");
   assert.equal(config.blocks[0].src, "https://www.youtube.com/embed/abc123XYZ89");
 });

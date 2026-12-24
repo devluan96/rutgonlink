@@ -106,7 +106,7 @@ function getAnalyticsDayKey(
 }
 
 const RECENT_LINKS_STATS_SELECT =
-  'id,original_url,link_type,clicks,created_at,short_code,alias,domain_hostname';
+  'id,original_url,link_type,clicks,created_at,short_code,alias,domain_hostname,is_pinned';
 const USER_AUTH_SELECT = [
   'id',
   'email',
@@ -1713,6 +1713,10 @@ async function init() {
       if (Number.isInteger(createdByUserId) && createdByUserId > 0) {
         query = query.eq('created_by_user_id', createdByUserId);
       }
+      const requestedLimit = Number(options.limit);
+      if (Number.isFinite(requestedLimit) && requestedLimit > 0) {
+        query = query.limit(Math.min(Math.floor(requestedLimit), 100));
+      }
       const { data, error } = await query;
       check(error, 'article_funnel_labs_list');
       return data || [];
@@ -2359,10 +2363,10 @@ async function init() {
 
     async updateLink(linkId, fields) {
       const allowed = ['original_url','admin_tiktok_source_original_url','alias','og_title','og_desc','og_image',
-                       'link_type','video_url','video_overlay_text','domain_hostname'];
+                       'link_type','video_url','video_overlay_text','domain_hostname','is_pinned'];
       const updates = {};
       for (const [k, v] of Object.entries(fields)) {
-        if (allowed.includes(k)) updates[k] = v ?? null;
+        if (allowed.includes(k)) updates[k] = k === 'is_pinned' ? Boolean(v) : v ?? null;
       }
       if (!Object.keys(updates).length) return;
       const { error } = await sb.from('links').update(updates).eq('id', linkId);
