@@ -20474,6 +20474,17 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-input { min-height: 46px; padding: 0 13px; }
 .facebook-textarea:focus, .facebook-input:focus { border-color: var(--accent-base); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-base) 13%, transparent); }
 .facebook-compose-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--text3); font-size: 11px; }
+.facebook-ai-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg3); cursor: pointer; }
+.facebook-ai-toggle-copy { display: grid; gap: 3px; min-width: 0; }
+.facebook-ai-toggle-copy strong { color: var(--text); font-size: 12px; }
+.facebook-ai-toggle-copy small { color: var(--text3); font-size: 11px; line-height: 1.45; }
+.facebook-switch { position: relative; flex: 0 0 42px; width: 42px; height: 24px; }
+.facebook-switch input { position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; cursor: pointer; }
+.facebook-switch > span { position: absolute; inset: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); transition: .18s ease; }
+.facebook-switch > span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text3); transition: transform .18s ease, background .18s ease; }
+.facebook-switch input:checked + span { border-color: var(--accent-base); background: var(--accent-surface); }
+.facebook-switch input:checked + span::after { transform: translateX(18px); background: var(--accent-base); }
+.facebook-switch input:focus-visible + span { outline: 2px solid var(--accent-base); outline-offset: 2px; }
 .facebook-upload-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 10px; margin-top: 16px; }
 .facebook-upload-box, .facebook-media-preview { min-height: 112px; display: grid; place-items: center; align-content: center; gap: 5px; padding: 15px; border: 1px dashed var(--accent-border); border-radius: 14px; background: var(--accent-surface-soft); text-align: center; cursor: pointer; }
 .facebook-upload-box strong, .facebook-media-preview span { color: var(--text); font-size: 12px; }
@@ -20681,7 +20692,18 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-compose-media { min-height: 0; margin-top: 10px; border-style: solid; border-color: var(--border); background: var(--bg2); }
 .facebook-compose-media:has(img), .facebook-compose-media:has(video) { padding: 0; }
 .facebook-compose-media img, .facebook-compose-media video { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 10px; }
-.facebook-compose-toolbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 0 0; border-top: 1px solid var(--border); color: var(--text3); }
+.facebook-compose-media.is-multi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; align-content: start; }
+.facebook-compose-media.is-multi img, .facebook-compose-media.is-multi video { width: 100%; height: auto; aspect-ratio: 1; max-height: none; object-fit: cover; border-radius: 0; }
+.facebook-compose-media.is-multi > span { display: none; }
+.facebook-compose-media.is-facebook-five { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); aspect-ratio: 3 / 2; overflow: hidden; }
+.facebook-compose-media.is-facebook-five .facebook-media-tile { position: relative; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; }
+.facebook-compose-media.is-facebook-five .facebook-media-tile:nth-child(1), .facebook-compose-media.is-facebook-five .facebook-media-tile:nth-child(2) { grid-column: span 3; }
+.facebook-compose-media.is-facebook-five .facebook-media-tile:nth-child(n+3) { grid-column: span 2; }
+.facebook-compose-media.is-facebook-five img, .facebook-compose-media.is-facebook-five video { display: block; width: 100% !important; height: 100% !important; max-width: none; max-height: none !important; min-width: 0; min-height: 0; aspect-ratio: auto !important; object-fit: cover !important; object-position: center; }
+.facebook-compose-media.is-facebook-five .facebook-media-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15, 23, 42, .48); color: #fff; font-size: clamp(20px, 4vw, 34px); font-weight: 800; }
+@media (max-width: 420px) {
+  .facebook-compose-media.is-facebook-five { aspect-ratio: 1.15; }
+}.facebook-compose-toolbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 0 0; border-top: 1px solid var(--border); color: var(--text3); }
 .facebook-compose-toolbar > strong { flex: 1; color: var(--text2); font-size: 11px; }
 .facebook-compose-tool { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--accent-strong); cursor: pointer; font-size: 18px; font-weight: 700; }
 .facebook-compose-tool span { display: none; }
