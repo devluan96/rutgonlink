@@ -5720,14 +5720,14 @@ function renderFacebookPublisherSummary(statusOverride = "") {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean).length;
-  const mediaFile = document.getElementById("facebookMediaInput")?.files?.[0];
+  const mediaFiles = Array.from(document.getElementById("facebookMediaInput")?.files || []);
   const pagesEl = document.getElementById("facebookSummaryPages");
   const commentsEl = document.getElementById("facebookSummaryComments");
   const mediaEl = document.getElementById("facebookSummaryMedia");
   const statusEl = document.getElementById("facebookSummaryStatus");
   if (pagesEl) pagesEl.textContent = total ? selected + "/" + total : "0/0";
   if (commentsEl) commentsEl.textContent = String(comments);
-  if (mediaEl) mediaEl.textContent = mediaFile ? mediaFile.name : "No media";
+  if (mediaEl) mediaEl.textContent = mediaFiles.length ? `${mediaFiles.length} file(s)` : "No media";
   if (statusEl) {
     const statusLabel =
       statusOverride ||
@@ -6751,30 +6751,47 @@ async function loadFacebookPagesRequest() {
   }
 }
 
-function previewFacebookMedia(file) {
+function previewFacebookMedia(files) {
   const preview = document.getElementById("facebookMediaPreview");
   const input = document.getElementById("facebookMediaInput");
-  if (!preview || !file) return;
-  if (file.type.startsWith("video/") && file.size > 1024 * 1024 * 1024) {
-    if (input) input.value = "";
-    preview.innerHTML = "<span>Video vượt quá giới hạn 1 GB</span>";
-    toast("Video tối đa 1 GB cho Facebook Publisher.", "error");
+  const selected = Array.from(files || []);
+  if (!preview) return;
+  preview.classList.remove("is-multi", "is-many", "is-facebook-five");
+  if (!selected.length) {
+    preview.innerHTML = "<span>Ảnh hoặc video sẽ hiển thị ở đây</span>";
     return;
   }
-  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+  if (selected.length > 10) {
     if (input) input.value = "";
-    preview.innerHTML = "<span>Định dạng media không được hỗ trợ</span>";
-    toast("Chỉ hỗ trợ ảnh hoặc video.", "error");
+    preview.innerHTML = "<span>Có thể chọn tối đa 10 ảnh/video</span>";
+    toast("Có thể chọn tối đa 10 ảnh/video mỗi lần.", "error");
     return;
   }
-  const mediaUrl = URL.createObjectURL(file);
-  preview.innerHTML = file.type.startsWith("video/")
-    ? `<video src="${mediaUrl}" controls muted playsinline></video><span>${escapeHtml(file.name)}</span>`
-    : `<img src="${mediaUrl}" alt="Xem trước media"><span>${escapeHtml(file.name)}</span>`;
+  const invalid = selected.find((file) => !file.type.startsWith("image/") && !file.type.startsWith("video/"));
+  const oversizedVideo = selected.find((file) => file.type.startsWith("video/") && file.size > 1024 * 1024 * 1024);
+  if (invalid || oversizedVideo) {
+    if (input) input.value = "";
+    preview.innerHTML = `<span>${oversizedVideo ? "Video vượt quá giới hạn 1 GB" : "Định dạng media không được hỗ trợ"}</span>`;
+    toast(oversizedVideo ? "Video tối đa 1 GB cho Facebook Publisher." : "Chỉ hỗ trợ ảnh hoặc video.", "error");
+    return;
+  }
+  const collageFiles = selected.length > 5 ? selected.slice(0, 5) : selected;
+  preview.classList.toggle("is-multi", collageFiles.length > 1);
+  preview.classList.toggle("is-facebook-five", collageFiles.length >= 5);
+  preview.innerHTML = collageFiles.map((file, index) => {
+    const mediaUrl = URL.createObjectURL(file);
+    const media = file.type.startsWith("video/")
+      ? `<video src="${escapeHtml(mediaUrl)}" muted playsinline></video>`
+      : `<img src="${escapeHtml(mediaUrl)}" alt="Xem trước media">`;
+    const remaining = selected.length - 5;
+    const overlay = index === 4 && remaining > 0
+      ? `<span class="facebook-media-more">+${remaining}</span>`
+      : "";
+    return `<div class="facebook-media-tile">${media}${overlay}</div>`;
+  }).join("");
   facebookPublisherState.pendingRemoteMedia = null;
   renderFacebookPublisherSummary();
 }
-
 async function uploadFacebookVideoToR2(file) {
   const query = new URLSearchParams({
     filename: file.name,
@@ -7039,7 +7056,7 @@ function findFacebookPublisherDuplicates(content, commentLines) {
   const history = Array.isArray(facebookPublisherState.history)
     ? facebookPublisherState.history
     : [];
-  const repeatedContent = history.some(
+  const repeatedContent = Boolean(normalizedContent) && history.some(
     (entry) =>
       normalizeFacebookDuplicateValue(entry.content) === normalizedContent,
   );
@@ -7118,6 +7135,8 @@ function showFacebookPublishReview({
 async function submitFacebookPublisher() {
   const content =
     document.getElementById("facebookPostContent")?.value.trim() || "";
+  const files = Array.from(document.getElementById("facebookMediaInput")?.files || []);
+  const isAiGenerated = Boolean(document.getElementById("facebookAiLabel")?.checked);
   const commentLines = (
     document.getElementById("facebookCommentLink")?.value || ""
   )
@@ -7136,7 +7155,7 @@ async function submitFacebookPublisher() {
       "#facebookPagePicker input[type=checkbox]:checked",
     ),
   ].map((input) => input.value);
-  if (!content) return toast("Please enter post content.", "error");
+  if (!content && !files.length) return toast("Hãy nhập nội dung hoặc thêm ít nhất một hình/video.", "error");
   if (!selectedPages.length) return toast("Select at least one Page.", "error");
   if (commentLines.length !== commentLinks.length)
     return toast(
@@ -7149,29 +7168,23 @@ async function submitFacebookPublisher() {
       commentLines,
       selectedPages,
       scheduledAt,
-      file: document.getElementById("facebookMediaInput")?.files?.[0],
+      file: files[0],
     }))
   )
     return;
-  const file = document.getElementById("facebookMediaInput")?.files?.[0];
-  let remoteMedia = facebookPublisherState.pendingRemoteMedia;
-  if (file?.type.startsWith("video/")) {
+  let remoteMediaItems = [];
+  const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+  const videoFiles = files.filter((file) => file.type.startsWith("video/"));
+  if (videoFiles.length) {
     try {
-      const samePending =
-        remoteMedia &&
-        remoteMedia.name === file.name &&
-        remoteMedia.size === file.size;
       setFacebookPublishBusy(true);
-      remoteMedia = samePending
-        ? remoteMedia
-        : await uploadFacebookVideoToR2(file);
-      facebookPublisherState.pendingRemoteMedia = remoteMedia;
+      remoteMediaItems = await Promise.all(videoFiles.map((video) => uploadFacebookVideoToR2(video)));
+      facebookPublisherState.pendingRemoteMedia = remoteMediaItems;
     } catch (error) {
       setFacebookPublishBusy(false);
       return toast(error.message || "Không tải được video lên R2.", "error");
     }
   }
-
   const batchSize = 6;
   const batches = [];
   for (let index = 0; index < selectedPages.length; index += batchSize) {
@@ -7203,6 +7216,7 @@ async function submitFacebookPublisher() {
       const batchPages = batches[batchIndex];
       const form = new FormData();
       form.append("content", content);
+      if (isAiGenerated) form.append("isAiGenerated", "true");
       form.append("commentLink", commentLines.join("\n"));
       if (scheduledAt)
         form.append("scheduledAt", new Date(scheduledAt).toISOString());
@@ -7211,18 +7225,14 @@ async function submitFacebookPublisher() {
         "cleanupMedia",
         batchIndex === batches.length - 1 ? "true" : "false",
       );
-      if (remoteMedia) {
-        form.append("mediaKey", remoteMedia.key);
-        form.append("mediaType", remoteMedia.type);
-        form.append("mediaName", remoteMedia.name);
-      } else if (file) {
-        if (file.size > 4 * 1024 * 1024)
-          throw new Error(
-            "\u1ea2nh t\u1ed1i \u0111a 4 MB khi \u0111\u0103ng qua Vercel.",
-          );
-        form.append("media", file);
+      if (remoteMediaItems.length) {
+        form.append("remoteMediaItems", JSON.stringify(remoteMediaItems));
       }
-
+      for (const image of imageFiles) {
+        if (image.size > 4 * 1024 * 1024)
+          throw new Error("Ảnh tối đa 4 MB khi đăng qua Vercel.");
+        form.append("media", image);
+      }
       campaign.detail =
         "\u0110ang x\u1eed l\u00f4 " +
         (batchIndex + 1) +
@@ -7358,7 +7368,7 @@ function initFacebookPublisher() {
   document
     .getElementById("facebookMediaInput")
     ?.addEventListener("change", (event) =>
-      previewFacebookMedia(event.target.files?.[0]),
+      previewFacebookMedia(event.target.files),
     );
   document
     .getElementById("facebookCommentLink")

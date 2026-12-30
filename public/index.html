@@ -1536,11 +1536,11 @@
                       <div><strong id="facebookComposePage">Facebook Page</strong><small><span>Công khai</span> · Bài viết mới</small></div>
                     </div>
                     <textarea id="facebookPostContent" class="facebook-textarea facebook-compose-textarea" rows="4" maxlength="63206" placeholder="Bạn đang nghĩ gì?"></textarea>
-                    <div class="facebook-compose-meta"><span>Ảnh/video sẽ xuất hiện trong bài viết.</span><span id="facebookContentCount">0/63206</span></div>
+                    <div class="facebook-compose-meta"><span>Có thể chọn nhiều ảnh/video; các video sẽ được đăng cùng lần phát hành.</span><span id="facebookContentCount">0/63206</span></div><label class="facebook-ai-toggle" for="facebookAiLabel"><span class="facebook-ai-toggle-copy"><strong>Thêm nhãn AI</strong><small>Bật nếu nội dung hoặc hình ảnh được tạo/chỉnh sửa bằng AI.</small></span><span class="facebook-switch"><input id="facebookAiLabel" type="checkbox"><span aria-hidden="true"></span></span></label>
                     <div class="facebook-media-preview facebook-compose-media" id="facebookMediaPreview"><span>Ảnh hoặc video sẽ hiển thị ở đây</span></div>
                     <div class="facebook-compose-toolbar" id="facebookComposeToolbar">
                       <strong>Thêm vào bài viết của bạn</strong>
-                      <label class="facebook-compose-tool" for="facebookMediaInput" title="Thêm ảnh hoặc video">▣<span>Ảnh/video</span><input id="facebookMediaInput" type="file" accept="image/*,video/*" hidden></label>
+                      <label class="facebook-compose-tool" for="facebookMediaInput" title="Thêm ảnh hoặc video">▣<span>Ảnh/video</span><input id="facebookMediaInput" type="file" accept="image/*,video/*" multiple hidden></label>
                       <button type="button" class="facebook-compose-tool" title="Thêm cảm xúc" onclick="document.getElementById('facebookPostContent')?.focus()">☺<span>Cảm xúc</span></button>
                       <button type="button" class="facebook-compose-tool" title="Check in">⌖<span>Vị trí</span></button>
                       <span class="facebook-compose-more">•••</span>

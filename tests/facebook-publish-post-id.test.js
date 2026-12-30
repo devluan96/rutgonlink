@@ -24,6 +24,26 @@ test("Facebook publish explicitly marks immediate posts as published", () => {
   assert.deepEqual(__testUtils.getFacebookPublishParameters(null), { published: "true" });
   assert.deepEqual(__testUtils.getFacebookPublishParameters("1799999999"), { published: "false", scheduled_publish_time: "1799999999" });
 });
+test("Facebook AI label is sent only when enabled", () => {
+  assert.deepEqual(__testUtils.getFacebookPublishParameters(null, true), { published: "true", is_ai_generated: "true" });
+  assert.deepEqual(__testUtils.getFacebookAttachedMediaParameters("photo-id", "", "page-token", null, true), {
+    access_token: "page-token",
+    "attached_media[0]": JSON.stringify({ media_fbid: "photo-id" }),
+    published: "true",
+    is_ai_generated: "true",
+  });
+});
+
+test("Facebook multi-photo parameters attach every uploaded photo", () => {
+  assert.deepEqual(__testUtils.getFacebookAttachedMediaParameters(["photo-1", "photo-2"], "hello", "page-token", null), {
+    message: "hello",
+    access_token: "page-token",
+    "attached_media[0]": JSON.stringify({ media_fbid: "photo-1" }),
+    "attached_media[1]": JSON.stringify({ media_fbid: "photo-2" }),
+    published: "true",
+  });
+});
+
 test("Facebook photo media is attached to a real Page Feed post", () => {
   assert.deepEqual(__testUtils.getFacebookAttachedMediaParameters("photo-id", "hello", "page-token", null), {
     message: "hello",

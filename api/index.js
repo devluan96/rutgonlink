@@ -683,18 +683,23 @@ function resolveFacebookPublishedPostId(post) {
   return String(post.post_id || post.id || "").trim() || null;
 }
 
-function getFacebookPublishParameters(scheduledPublishTime) {
+function getFacebookPublishParameters(scheduledPublishTime, isAiGenerated = false) {
   const params = { published: scheduledPublishTime ? "false" : "true" };
   if (scheduledPublishTime) params.scheduled_publish_time = scheduledPublishTime;
+  if (isAiGenerated) params.is_ai_generated = "true";
   return params;
 }
 
-function getFacebookAttachedMediaParameters(photoId, content, pageToken, scheduledPublishTime) {
+function getFacebookAttachedMediaParameters(photoIds, content, pageToken, scheduledPublishTime, isAiGenerated = false) {
+  const ids = Array.isArray(photoIds) ? photoIds : [photoIds];
   return {
-    message: content,
+    ...(content ? { message: content } : {}),
     access_token: pageToken,
-    "attached_media[0]": JSON.stringify({ media_fbid: photoId }),
-    ...getFacebookPublishParameters(scheduledPublishTime),
+    ...ids.reduce((params, photoId, index) => {
+      params[`attached_media[${index}]`] = JSON.stringify({ media_fbid: photoId });
+      return params;
+    }, {}),
+    ...getFacebookPublishParameters(scheduledPublishTime, isAiGenerated),
   };
 }
 
@@ -2461,6 +2466,15 @@ function handleFacebookMediaUpload(req, res, next) {
     return res.status(400).json({ message: error.message || "File media không hợp lệ." });
   });
 }
+
+function handleFacebookPublishMediaUpload(req, res, next) {
+  facebookMediaUpload.array("media", 10)(req, res, (error) => {
+    if (!error) return next();
+    if (error.code === "LIMIT_FILE_SIZE") return res.status(413).json({ message: "Mỗi ảnh/video tối đa 4 MB khi đăng trực tiếp." });
+    if (error.code === "LIMIT_UNEXPECTED_FILE") return res.status(400).json({ message: "Có thể chọn tối đa 10 ảnh/video mỗi lần." });
+    return res.status(400).json({ message: error.message || "File media không hợp lệ." });
+  });
+}
 app.get("/api/facebook/media/signature", requireFacebookPublisher, async (req, res) => {
   const fileName = String(req.query?.filename || "").trim();
   const contentType = String(req.query?.content_type || "").trim().toLowerCase();
@@ -2475,22 +2489,102 @@ app.get("/api/facebook/media/signature", requireFacebookPublisher, async (req, r
     return res.status(503).json({ code: "FACEBOOK_MEDIA_STORAGE_UNAVAILABLE", message: "R2 chưa sẵn sàng cho video Facebook." });
   }
 });
-app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaUpload, async (req, res) => {
+async function publishFacebookPageContent({ page, pageToken, content, commentLines, commentLinks, scheduledPublishTime, isAiGenerated, imageFiles, remoteMediaItems }) {
+  const postIds = [];
+  const postLinks = [];
+  let primaryPost = null;
+  const photoIds = [];
+  for (const file of imageFiles) {
+    const form = new FormData();
+    form.append("source", new Blob([file.buffer], { type: file.mimetype }), file.originalname);
+    form.append("published", "false");
+    form.append("access_token", pageToken);
+    const photo = await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
+    if (!photo.id) throw new Error("Facebook did not return a photo id.");
+    photoIds.push(photo.id);
+  }
+  if (photoIds.length) {
+    const feedParams = getFacebookAttachedMediaParameters(photoIds, content, pageToken, scheduledPublishTime, isAiGenerated);
+    primaryPost = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
+    const postId = resolveFacebookPublishedPostId(primaryPost);
+    if (postId) postIds.push(postId);
+  }
+  for (const media of remoteMediaItems) {
+    const form = new FormData();
+    form.append("file_url", buildR2VideoPublicUrl(media.key));
+    if (content) form.append("description", content);
+    form.append("access_token", pageToken);
+    const publishParams = getFacebookPublishParameters(scheduledPublishTime, isAiGenerated);
+    form.append("published", publishParams.published);
+    if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
+    if (publishParams.is_ai_generated) form.append("is_ai_generated", publishParams.is_ai_generated);
+    const videoPost = await graphRequest("/" + page.id + "/videos", { method: "POST", body: form });
+    const videoPostId = resolveFacebookPublishedPostId(videoPost);
+    if (videoPostId) postIds.push(videoPostId);
+    if (!primaryPost) primaryPost = videoPost;
+  }
+  if (!postIds.length) {
+    const feedParams = { ...(content ? { message: content } : {}), access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime, isAiGenerated) };
+    primaryPost = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
+    const postId = resolveFacebookPublishedPostId(primaryPost);
+    if (postId) postIds.push(postId);
+  }
+  let publishedPost = null;
+  if (primaryPost && postIds.length && !scheduledPublishTime && !remoteMediaItems.length) {
+    publishedPost = await graphRequest("/" + encodeURIComponent(postIds[0]) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
+    if (publishedPost.is_published !== true || publishedPost.is_hidden === true) throw new Error("Facebook did not expose this post in the public Page feed.");
+  }
+  let commentsPosted = 0;
+  let commentError = null;
+  for (const postId of postIds) {
+    if (!commentLinks.length) break;
+    const commentResult = await postFacebookCommentsWithRetry(postId, commentLines, pageToken);
+    commentsPosted += commentResult.posted;
+    commentError = commentError || commentResult.error;
+  }
+  return {
+    ok: true,
+    pageId: page.id,
+    pageName: page.name,
+    postId: postIds[0] || null,
+    postIds,
+    permalinkUrl: publishedPost?.permalink_url || null,
+    isPublished: Boolean(postIds.length),
+    commentCount: commentsPosted,
+    commentError: commentError ? commentError.message : null,
+  };
+}
+app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookPublishMediaUpload, async (req, res) => {
   const requestStartedAt = Date.now();
   try {
     const connection = getFacebookConnection(req.currentUser);
     if (!connection) return res.status(409).json({ code: "FACEBOOK_NOT_CONNECTED", message: "Facebook is not connected." });
     const content = String(req.body && req.body.content || "").trim();
+    const isAiGenerated = String(req.body && req.body.isAiGenerated || "").toLowerCase() === "true";
     const commentLines = String(req.body && req.body.commentLink || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const commentLinks = commentLines.map((line) => line.match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.;!?]+$/g, "")).filter(Boolean);
     const scheduledAt = String(req.body && req.body.scheduledAt || "").trim();
     const pageIds = JSON.parse(String(req.body && req.body.pageIds || "[]"));
-    const remoteMediaKey = String(req.body && req.body.mediaKey || "").trim();
-    const remoteMediaType = String(req.body && req.body.mediaType || "").trim().toLowerCase();
+    const remoteMediaItems = (() => {
+      try {
+        const parsed = JSON.parse(String(req.body && req.body.remoteMediaItems || "[]"));
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    })().map((item) => ({
+      key: String(item?.key || "").trim(),
+      type: String(item?.type || "").trim().toLowerCase(),
+      name: String(item?.name || "").trim(),
+    }));
+    const legacyRemoteKey = String(req.body && req.body.mediaKey || "").trim();
+    if (legacyRemoteKey) remoteMediaItems.push({ key: legacyRemoteKey, type: String(req.body && req.body.mediaType || "").trim().toLowerCase(), name: String(req.body && req.body.mediaName || "").trim() });
+    const imageFiles = Array.isArray(req.files) ? req.files : [];
     const cleanupMedia = String(req.body && req.body.cleanupMedia || "true") !== "false";
-    if (req.file && remoteMediaKey) return res.status(400).json({ message: "Chỉ được chọn một nguồn media." });
-    if (remoteMediaKey && (remoteMediaType !== "video" || !isFacebookPublisherR2KeyForUser(remoteMediaKey, req.currentUser?.id))) return res.status(400).json({ message: "Nguồn video R2 không hợp lệ." });
-    const remoteMediaUrl = remoteMediaKey ? buildR2VideoPublicUrl(remoteMediaKey) : "";
+    if (remoteMediaItems.some((item) => item.type !== "video" || !isFacebookPublisherR2KeyForUser(item.key, req.currentUser?.id))) return res.status(400).json({ message: "Nguồn video R2 không hợp lệ." });
+    if (imageFiles.length + remoteMediaItems.length > 10) return res.status(400).json({ message: "Có thể chọn tối đa 10 ảnh/video mỗi lần." });
+    if (!content && !imageFiles.length && !remoteMediaItems.length) return res.status(400).json({ message: "Post content or media is required." });
+
     let scheduledPublishTime = null;
     if (scheduledAt) {
       const scheduledMs = Date.parse(scheduledAt);
@@ -2500,7 +2594,7 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
 
       scheduledPublishTime = String(Math.floor(scheduledMs / 1000));
     }
-    if (!content) return res.status(400).json({ message: "Post content is required." });
+
     if (!Array.isArray(pageIds) || !pageIds.length) return res.status(400).json({ message: "Select at least one Page." });
     if (commentLines.length !== commentLinks.length) return res.status(400).json({ message: "Each comment line must include an http:// or https:// URL." });
     const selected = connection.pages.filter((page) => pageIds.includes(String(page.id)));
@@ -2510,49 +2604,19 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
       try {
         const pageToken = decryptSensitiveValue(page.access_token);
         if (!pageToken) throw new Error("Page token is unavailable for " + page.name + ".");
-        let post;
-        if (req.file || remoteMediaKey) {
-          const isVideo = remoteMediaKey ? true : req.file.mimetype.startsWith("video/");
-          const form = new FormData();
-          if (remoteMediaKey) {
-            form.append("file_url", remoteMediaUrl);
-          } else {
-            const mediaBlob = new Blob([req.file.buffer], { type: req.file.mimetype });
-            form.append("source", mediaBlob, req.file.originalname);
-          }
-          form.append(isVideo ? "description" : "message", content);
-          form.append("access_token", pageToken);
-          if (isVideo) {
-            const publishParams = getFacebookPublishParameters(scheduledPublishTime);
-            form.append("published", publishParams.published);
-            if (publishParams.scheduled_publish_time) form.append("scheduled_publish_time", publishParams.scheduled_publish_time);
-            post = await graphRequest("/" + page.id + "/videos", { method: "POST", body: form });
-          } else {
-            form.append("published", "false");
-            const photo = await graphRequest("/" + page.id + "/photos", { method: "POST", body: form });
-            if (!photo.id) throw new Error("Facebook did not return a photo id.");
-            const feedParams = getFacebookAttachedMediaParameters(photo.id, content, pageToken, scheduledPublishTime);
-            post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
-          }
-        } else {
-          const feedParams = { message: content, access_token: pageToken, ...getFacebookPublishParameters(scheduledPublishTime) };
-          post = await graphRequest("/" + page.id + "/feed", { method: "POST", body: new URLSearchParams(feedParams) });
-        }
-        publishedPostId = resolveFacebookPublishedPostId(post);
-        let publishedPost = null;
-        const isVideoPublish = Boolean(req.file?.mimetype?.startsWith("video/") || remoteMediaKey);
-        if (publishedPostId && !scheduledPublishTime && !isVideoPublish) {
-          publishedPost = await graphRequest("/" + encodeURIComponent(publishedPostId) + "?fields=id,is_published,is_hidden,from,permalink_url&access_token=" + encodeURIComponent(pageToken));
-          if (publishedPost.is_published !== true || publishedPost.is_hidden === true) throw new Error("Facebook did not expose this post in the public Page feed.");
-        }
-        let commentsPosted = 0;
-        let commentError = null;
-        if (commentLinks.length && publishedPostId) {
-          const commentResult = await postFacebookCommentsWithRetry(publishedPostId, commentLines, pageToken);
-          commentsPosted = commentResult.posted;
-          commentError = commentResult.error;
-        }
-        return { ok: true, pageId: page.id, pageName: page.name, postId: publishedPostId, permalinkUrl: publishedPost && publishedPost.permalink_url || null, isPublished: isVideoPublish ? true : publishedPost ? publishedPost.is_published === true : null, commentCount: commentsPosted, commentError: commentError ? commentError.message : null };
+        const result = await publishFacebookPageContent({
+          page,
+          pageToken,
+          content,
+          commentLines,
+          commentLinks,
+          scheduledPublishTime,
+          isAiGenerated,
+          imageFiles,
+          remoteMediaItems,
+        });
+        publishedPostId = result.postId;
+        return result;
       } catch (error) {
         console.error("[facebook/publish] page failed", JSON.stringify({
           pageId: page.id,
@@ -2588,9 +2652,10 @@ app.post("/api/facebook/publish", requireFacebookPublisher, handleFacebookMediaU
       }
     }
     let mediaCleaned = false;
-    if (remoteMediaKey && cleanupMedia && !scheduledPublishTime && succeeded === selected.length) {
+    if (remoteMediaItems.length && cleanupMedia && !scheduledPublishTime && succeeded === selected.length) {
       try {
-        mediaCleaned = await deleteFacebookPublisherR2Object(remoteMediaKey, req.currentUser?.id);
+        const cleanupResults = await Promise.all(remoteMediaItems.map((item) => deleteFacebookPublisherR2Object(item.key, req.currentUser?.id)));
+        mediaCleaned = cleanupResults.every(Boolean);
       } catch (cleanupError) {
         console.error("[facebook/publish] R2 cleanup failed", cleanupError.message);
       }
