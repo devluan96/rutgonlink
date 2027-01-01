@@ -44,6 +44,16 @@ test("Facebook multi-photo parameters attach every uploaded photo", () => {
   });
 });
 
+test("Facebook access tasks default to content moderation and analytics", () => {
+  assert.deepEqual(__testUtils.normalizeFacebookAccessTasks(), ["CREATE_CONTENT", "MODERATE", "ANALYZE"]);
+  assert.deepEqual(__testUtils.normalizeFacebookAccessTasks(["CREATE_CONTENT", "MANAGE", "UNKNOWN", "MANAGE"]), ["CREATE_CONTENT", "MANAGE"]);
+});
+
+test("Facebook invite email validation rejects malformed addresses", () => {
+  assert.equal(__testUtils.isValidFacebookInviteEmail("manager@example.com"), true);
+  assert.equal(__testUtils.isValidFacebookInviteEmail("not-an-email"), false);
+  assert.equal(__testUtils.isValidFacebookInviteEmail(""), false);
+});
 test("Facebook photo media is attached to a real Page Feed post", () => {
   assert.deepEqual(__testUtils.getFacebookAttachedMediaParameters("photo-id", "hello", "page-token", null), {
     message: "hello",

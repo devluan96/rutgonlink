@@ -20798,3 +20798,14 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-comment-composer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .facebook-comment-composer-actions button { min-height: 32px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); color: var(--accent-strong); font-size: 11px; font-weight: 800; cursor: pointer; }
 .facebook-comment-composer-actions button:last-child { background: var(--accent-base); color: var(--accent-contrast); border-color: var(--accent-base); }
+.facebook-access-card { display: grid; gap: 10px; }
+.facebook-access-invite-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.facebook-access-invite-row .facebook-input { min-width: 0; }
+.facebook-access-tasks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; color: var(--text2); font-size: 12px; }
+.facebook-access-tasks label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.facebook-access-tasks input { accent-color: var(--accent-base); }
+.facebook-secondary-button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); color: var(--text2); font-size: 12px; font-weight: 700; cursor: pointer; }
+.facebook-secondary-button:hover { border-color: var(--accent-base); color: var(--accent-strong); }
+@media (max-width: 640px) {
+  .facebook-access-tasks { grid-template-columns: 1fr; }
+}

@@ -262,7 +262,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261230-facebook-multimedia-v1" />
+    <link rel="stylesheet" href="/app.css?v=20270101-facebook-page-access-v1" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -1563,7 +1563,26 @@ https://link-2.com"></textarea>
                     <p class="facebook-help">Chọn tất cả Page hoặc bỏ chọn những Page chưa muốn đăng.</p>
                     <label class="facebook-page-select-all"><input id="facebookPageSelectAll" type="checkbox" checked onchange="toggleAllFacebookPages(this.checked)"><span>Chọn tất cả Page</span></label>
                     <div id="facebookPagePicker" class="facebook-page-picker"><div class="facebook-page-empty"><strong>Chưa có Page nào</strong><span>Kết nối Facebook để tải danh sách Fanpage.</span></div></div>
-                  </div><div class="facebook-publisher-card facebook-publish-action-card">
+                  </div><div class="facebook-publisher-card facebook-access-card">
+  <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Cấp quyền Page</h2></div><span class="facebook-card-note">Business Manager</span></div>
+  <p class="facebook-help">Mời người khác vào Business Manager rồi cấp quyền cho các Page đang được chọn ở trên.</p>
+  <label class="facebook-field-label" for="facebookAccessBusiness">Business Manager</label>
+  <select id="facebookAccessBusiness" class="facebook-input" onchange="loadFacebookAccessUsers()"><option value="">Chưa tải Business Manager</option></select>
+  <label class="facebook-field-label" for="facebookAccessUser">Business user</label>
+  <select id="facebookAccessUser" class="facebook-input"><option value="">Chưa có Business user</option></select>
+  <div class="facebook-access-invite-row">
+    <input id="facebookAccessInviteEmail" class="facebook-input" type="email" placeholder="Email người cần mời">
+    <button type="button" class="facebook-secondary-button" onclick="inviteFacebookBusinessUser()">Mời</button>
+  </div>
+  <div class="facebook-access-tasks" role="group" aria-label="Quyền Page">
+    <label><input type="checkbox" value="CREATE_CONTENT" checked> Đăng bài</label>
+    <label><input type="checkbox" value="MODERATE" checked> Quản lý bình luận</label>
+    <label><input type="checkbox" value="ANALYZE" checked> Xem thống kê</label>
+    <label><input type="checkbox" value="MANAGE"> Quản lý Page toàn quyền</label>
+  </div>
+  <button type="button" class="facebook-primary-button" onclick="assignFacebookPageAccess()">Cấp quyền cho các Page đã chọn</button>
+  <small id="facebookAccessHint" class="facebook-help">Cần kết nối lại Facebook nếu chưa thấy Business Manager.</small>
+</div><div class="facebook-publisher-card facebook-publish-action-card">
                     <div class="facebook-ready-mark">◎</div><h2>Sẵn sàng phát hành?</h2>
                     <p id="facebookPublisherHint">Kết nối Facebook và chọn ít nhất một Page để bắt đầu.</p>
                     <button type="button" class="facebook-primary-button" id="facebookPublishButton" onclick="submitFacebookPublisher()">Đăng lên Page đã chọn</button>
@@ -3547,7 +3566,7 @@ https://link-2.com"></textarea>
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261230-facebook-multimedia-v1"></script>
+    <script src="/app.js?v=20270101-facebook-page-access-v1"></script>
   </body>
 </html>
 
