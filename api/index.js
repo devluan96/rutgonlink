@@ -585,6 +585,49 @@ function getFacebookConnection(user) {
   const connection = user && user.lab_shared_settings_json && user.lab_shared_settings_json.facebook_publisher;
   return connection && Array.isArray(connection.pages) ? connection : null;
 }
+const FACEBOOK_ACCESS_TASKS = Object.freeze([
+  "CREATE_CONTENT",
+  "MODERATE",
+  "ANALYZE",
+  "MANAGE",
+]);
+const FACEBOOK_DEFAULT_ACCESS_TASKS = Object.freeze(["CREATE_CONTENT", "MODERATE", "ANALYZE"]);
+
+function getFacebookUserAccessToken(user) {
+  const connection = getFacebookConnection(user);
+  const encryptedToken = connection?.user_access_token;
+  return encryptedToken ? decryptSensitiveValue(encryptedToken) : "";
+}
+
+function normalizeFacebookAccessTasks(tasks) {
+  const input = Array.isArray(tasks) ? tasks : FACEBOOK_DEFAULT_ACCESS_TASKS;
+  const normalized = [...new Set(input.map((task) => String(task || "").trim().toUpperCase()))]
+    .filter((task) => FACEBOOK_ACCESS_TASKS.includes(task));
+  return normalized.length ? normalized : [...FACEBOOK_DEFAULT_ACCESS_TASKS];
+}
+
+function isValidFacebookInviteEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
+}
+
+async function getFacebookBusinessForUser(userToken, businessId) {
+  const normalizedId = String(businessId || "").trim();
+  if (!userToken || !/^\d+$/.test(normalizedId)) return null;
+  const payload = await graphRequest("/me/businesses?fields=id,name&limit=100&access_token=" + encodeURIComponent(userToken));
+  return (Array.isArray(payload?.data) ? payload.data : []).find(
+    (business) => String(business?.id || "") === normalizedId,
+  ) || null;
+}
+
+async function getFacebookBusinessUsers(userToken, businessId) {
+  const payload = await graphRequest("/" + encodeURIComponent(businessId) + "/business_users?fields=id,name,email,role&limit=100&access_token=" + encodeURIComponent(userToken));
+  return (Array.isArray(payload?.data) ? payload.data : []).map((user) => ({
+    id: String(user?.id || ""),
+    name: String(user?.name || ""),
+    email: String(user?.email || user?.pending_email || ""),
+    role: String(user?.role || ""),
+  })).filter((user) => user.id);
+}
 
 async function graphRequest(pathname, options = {}) {
   const startedAt = Date.now();
@@ -755,7 +798,7 @@ app.get("/api/facebook/oauth/callback", async (req, res) => {
     await database.updateUserProfile(user.id, {
       lab_shared_settings_json: {
         ...(user.lab_shared_settings_json || {}),
-        facebook_publisher: { connected_at: new Date().toISOString(), pages },
+        facebook_publisher: { connected_at: new Date().toISOString(), user_access_token: encryptSensitiveValue(tokenPayload.access_token), pages },
       },
     });
     return facebookRedirect(res);
@@ -772,6 +815,128 @@ app.get("/api/facebook/pages", requireFacebookPublisher, async (req, res) => {
     connected: Boolean(connection),
     pages: (connection && connection.pages || []).map(({ id, name, category, tasks }) => ({ id, name, category, tasks })),
   });
+});
+app.get("/api/facebook/access/businesses", requireFacebookPublisher, async (req, res) => {
+  try {
+    const userToken = getFacebookUserAccessToken(req.currentUser);
+    if (!userToken) {
+      return res.status(409).json({
+        code: "FACEBOOK_BUSINESS_RECONNECT_REQUIRED",
+        message: "Hãy kết nối lại Facebook để cấp quyền Business Manager.",
+      });
+    }
+    const payload = await graphRequest("/me/businesses?fields=id,name&limit=100&access_token=" + encodeURIComponent(userToken));
+    const businesses = await mapWithConcurrency(
+      Array.isArray(payload?.data) ? payload.data : [],
+      3,
+      async (business) => ({
+        id: String(business?.id || ""),
+        name: String(business?.name || "Business Manager"),
+        users: await getFacebookBusinessUsers(userToken, business?.id),
+      }),
+    );
+    return res.json({ businesses: businesses.filter((business) => business.id) });
+  } catch (error) {
+    console.error("[facebook/access/businesses]", error.message);
+    return res.status(502).json({
+      code: "FACEBOOK_BUSINESS_ACCESS_FAILED",
+      message: error.message || "Không tải được Business Manager.",
+    });
+  }
+});
+
+app.post("/api/facebook/access/invite", requireFacebookPublisher, async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const businessId = String(req.body?.businessId || "").trim();
+    if (!isValidFacebookInviteEmail(email)) {
+      return res.status(400).json({ code: "INVALID_INVITE_EMAIL", message: "Email mời không hợp lệ." });
+    }
+    const userToken = getFacebookUserAccessToken(req.currentUser);
+    if (!userToken) {
+      return res.status(409).json({
+        code: "FACEBOOK_BUSINESS_RECONNECT_REQUIRED",
+        message: "Hãy kết nối lại Facebook để cấp quyền Business Manager.",
+      });
+    }
+    const business = await getFacebookBusinessForUser(userToken, businessId);
+    if (!business) return res.status(403).json({ code: "FACEBOOK_BUSINESS_NOT_ALLOWED", message: "Business Manager không thuộc tài khoản Facebook đã kết nối." });
+    const invitation = await graphRequest("/" + encodeURIComponent(businessId) + "/business_users", {
+      method: "POST",
+      body: new URLSearchParams({
+        email,
+        role: "EMPLOYEE",
+        access_token: userToken,
+      }),
+    });
+    return res.status(201).json({
+      business: { id: String(business.id), name: String(business.name || "") },
+      invitationId: String(invitation?.id || ""),
+      email,
+      message: "Đã gửi lời mời. Người nhận cần chấp nhận email trước khi được gán quyền Page.",
+    });
+  } catch (error) {
+    console.error("[facebook/access/invite]", error.message);
+    return res.status(502).json({
+      code: "FACEBOOK_BUSINESS_INVITE_FAILED",
+      message: error.message || "Không gửi được lời mời Business Manager.",
+    });
+  }
+});
+
+app.post("/api/facebook/access/assign", requireFacebookPublisher, async (req, res) => {
+  try {
+    const businessId = String(req.body?.businessId || "").trim();
+    const businessUserId = String(req.body?.businessUserId || "").trim();
+    const pageIds = [...new Set((Array.isArray(req.body?.pageIds) ? req.body.pageIds : []).map((id) => String(id || "").trim()).filter(Boolean))];
+    const tasks = normalizeFacebookAccessTasks(req.body?.tasks);
+    if (!/^\d+$/.test(businessId) || !/^\d+$/.test(businessUserId) || !pageIds.length) {
+      return res.status(400).json({ code: "INVALID_FACEBOOK_ACCESS_REQUEST", message: "Cần chọn Business user và ít nhất một Page." });
+    }
+    const userToken = getFacebookUserAccessToken(req.currentUser);
+    if (!userToken) {
+      return res.status(409).json({
+        code: "FACEBOOK_BUSINESS_RECONNECT_REQUIRED",
+        message: "Hãy kết nối lại Facebook để cấp quyền Business Manager.",
+      });
+    }
+    const business = await getFacebookBusinessForUser(userToken, businessId);
+    if (!business) return res.status(403).json({ code: "FACEBOOK_BUSINESS_NOT_ALLOWED", message: "Business Manager không thuộc tài khoản Facebook đã kết nối." });
+    const connection = getFacebookConnection(req.currentUser);
+    const selected = (connection?.pages || []).filter((page) => pageIds.includes(String(page.id)));
+    if (selected.length !== pageIds.length) return res.status(400).json({ code: "INVALID_FACEBOOK_PAGE_SELECTION", message: "Có Page không thuộc danh sách Page đã kết nối." });
+    const results = await mapWithConcurrency(selected, 4, async (page) => {
+      try {
+        const pageToken = getFacebookPageToken(page);
+        const response = await graphRequest("/" + encodeURIComponent(page.id) + "/assigned_users", {
+          method: "POST",
+          body: new URLSearchParams({
+            user_id: businessUserId,
+            tasks: JSON.stringify(tasks),
+            access_token: pageToken,
+          }),
+        });
+        return { ok: true, pageId: String(page.id), pageName: page.name, response };
+      } catch (error) {
+        return { ok: false, pageId: String(page.id), pageName: page.name, error: error.message || "Không cấp được quyền cho Page." };
+      }
+    });
+    const succeeded = results.filter((result) => result.ok).length;
+    return res.status(succeeded ? 200 : 502).json({
+      business: { id: String(business.id), name: String(business.name || "") },
+      businessUserId,
+      tasks,
+      results,
+      succeeded,
+      failed: results.length - succeeded,
+    });
+  } catch (error) {
+    console.error("[facebook/access/assign]", error.message);
+    return res.status(502).json({
+      code: "FACEBOOK_PAGE_ACCESS_ASSIGN_FAILED",
+      message: error.message || "Không cấp được quyền Page.",
+    });
+  }
 });
 app.get("/api/facebook/token-status", requireFacebookPublisher, async (req, res) => {
   const connection = getFacebookConnection(req.currentUser);
@@ -3809,7 +3974,7 @@ const FACEBOOK_APP_ID = (process.env.FACEBOOK_APP_ID || "").trim();
 const FACEBOOK_APP_SECRET = (process.env.FACEBOOK_APP_SECRET || "").trim();
 const FACEBOOK_REDIRECT_URI = (process.env.FACEBOOK_REDIRECT_URI || BASE_URL + "/api/facebook/oauth/callback").trim();
 const FACEBOOK_GRAPH_VERSION = "v27.0";
-const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_read_user_content,read_insights";
+const FACEBOOK_OAUTH_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_read_user_content,read_insights,business_management";
 const TIKTOK_PRODUCT_PATH_PATTERN =
   /\/(?:view\/product|(?:[a-z]{2}(?:-[a-z]{2})?\/)?pdp)\/(\d+)/i;
 
@@ -15648,6 +15813,8 @@ module.exports.__testUtils = {
   resolveFacebookPublishedPostId,
   getFacebookPublishParameters,
   getFacebookAttachedMediaParameters,
+  normalizeFacebookAccessTasks,
+  isValidFacebookInviteEmail,
   buildFacebookPublisherR2ObjectKey,
   isFacebookPublisherR2KeyForUser,
   isFacebookPublicFeedPost,

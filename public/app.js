@@ -6037,7 +6037,7 @@ function renderFacebookHistoryLogCompact() {
 }
 
 function switchFacebookPublisherTab(tab) {
-  const activeTab = ["schedule", "posts", "log"].includes(tab)
+  const activeTab = ["access", "schedule", "posts", "log"].includes(tab)
     ? tab
     : "compose";
   document.querySelectorAll("[data-facebook-tab]").forEach((button) => {
@@ -6047,13 +6047,16 @@ function switchFacebookPublisherTab(tab) {
     );
   });
   const composePanel = document.getElementById("facebookComposePanel");
+  const accessPanel = document.getElementById("facebookAccessPanel");
   const schedulePanel = document.getElementById("facebookSchedulePanel");
   const postsPanel = document.getElementById("facebookPostsPanel");
   const logPanel = document.getElementById("facebookLogPanel");
   if (composePanel) composePanel.hidden = activeTab !== "compose";
+  if (accessPanel) accessPanel.hidden = activeTab !== "access";
   if (schedulePanel) schedulePanel.hidden = activeTab !== "schedule";
   if (postsPanel) postsPanel.hidden = activeTab !== "posts";
   if (logPanel) logPanel.hidden = activeTab !== "log";
+  if (activeTab === "access") void loadFacebookAccessUsers();
   if (activeTab === "posts") void loadFacebookPosts();
   if (activeTab === "schedule") {
     renderFacebookScheduleList();
@@ -6687,7 +6690,100 @@ function toggleAllFacebookPages(checked) {
   syncFacebookPublisherSelection();
 }
 
-let facebookPagesPromise = null;
+let facebookAccessBusinesses = [];
+
+function getSelectedFacebookPageIds() {
+  return [...document.querySelectorAll("#facebookPagePicker input[type=checkbox]:checked")]
+    .map((input) => input.value)
+    .filter(Boolean);
+}
+
+function renderFacebookAccessBusinessOptions() {
+  const businessSelect = document.getElementById("facebookAccessBusiness");
+  if (!businessSelect) return;
+  const businesses = Array.isArray(facebookAccessBusinesses) ? facebookAccessBusinesses : [];
+  businessSelect.innerHTML = businesses.length
+    ? businesses.map((business) => '<option value="' + escapeHtml(business.id) + '">' + escapeHtml(business.name) + " (" + business.users.length + " user)</option>").join("")
+    : '<option value="">Chưa có Business Manager hoặc cần kết nối lại</option>';
+  renderFacebookAccessUserOptions();
+}
+
+function renderFacebookAccessUserOptions() {
+  const businessId = document.getElementById("facebookAccessBusiness")?.value || "";
+  const userSelect = document.getElementById("facebookAccessUser");
+  if (!userSelect) return;
+  const business = facebookAccessBusinesses.find((item) => String(item.id) === String(businessId));
+  const users = business?.users || [];
+  userSelect.innerHTML = users.length
+    ? users.map((user) => '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.name || user.email || user.id) + (user.email ? " · " + escapeHtml(user.email) : "") + "</option>").join("")
+    : '<option value="">Chưa có user đã chấp nhận lời mời</option>';
+}
+async function loadFacebookAccessUsers() {
+  const hint = document.getElementById("facebookAccessHint");
+  try {
+    const response = await fetch("/api/facebook/access/businesses?_" + Date.now(), {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không tải được Business Manager.");
+    facebookAccessBusinesses = Array.isArray(payload.businesses) ? payload.businesses : [];
+    renderFacebookAccessBusinessOptions();
+    if (hint) hint.textContent = facebookAccessBusinesses.length
+      ? "Chọn user đã chấp nhận lời mời rồi cấp quyền cho các Page đang chọn."
+      : "Tài khoản chưa có Business Manager phù hợp.";
+  } catch (error) {
+    facebookAccessBusinesses = [];
+    renderFacebookAccessBusinessOptions();
+    if (hint) hint.textContent = error.message || "Cần kết nối lại Facebook để tải Business Manager.";
+  }
+}
+
+async function inviteFacebookBusinessUser() {
+  const businessId = document.getElementById("facebookAccessBusiness")?.value || "";
+  const email = document.getElementById("facebookAccessInviteEmail")?.value.trim() || "";
+  if (!businessId) return toast("Hãy chọn Business Manager.", "error");
+  if (!email) return toast("Hãy nhập email người cần mời.", "error");
+  try {
+    const response = await fetch("/api/facebook/access/invite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ businessId, email }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không gửi được lời mời.");
+    toast(payload.message || "Đã gửi lời mời.", "success");
+    document.getElementById("facebookAccessInviteEmail").value = "";
+    await loadFacebookAccessUsers();
+  } catch (error) {
+    toast(error.message || "Không gửi được lời mời.", "error");
+  }
+}
+
+async function assignFacebookPageAccess() {
+  const businessId = document.getElementById("facebookAccessBusiness")?.value || "";
+  const businessUserId = document.getElementById("facebookAccessUser")?.value || "";
+  const pageIds = getSelectedFacebookPageIds();
+  const tasks = [...document.querySelectorAll(".facebook-access-tasks input[type=checkbox]:checked")].map((input) => input.value);
+  if (!businessId || !businessUserId) return toast("Hãy chọn Business user đã chấp nhận lời mời.", "error");
+  if (!pageIds.length) return toast("Hãy chọn ít nhất một Page.", "error");
+  if (!tasks.length) return toast("Hãy chọn ít nhất một quyền.", "error");
+  try {
+    const response = await fetch("/api/facebook/access/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ businessId, businessUserId, pageIds, tasks }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Không cấp được quyền Page.");
+    toast("Đã cấp quyền cho " + (payload.succeeded || 0) + "/" + pageIds.length + " Page.", payload.failed ? "warning" : "success");
+    await loadFacebookAccessUsers();
+  } catch (error) {
+    toast(error.message || "Không cấp được quyền Page.", "error");
+  }
+}let facebookPagesPromise = null;
 
 async function loadFacebookPages({ force = false } = {}) {
   if (facebookPagesPromise && !force) return facebookPagesPromise;
@@ -6729,6 +6825,7 @@ async function loadFacebookPagesRequest() {
     renderFacebookPostsPageOptions();
     renderFacebookPublisherSummary();
     void loadFacebookTokenStatus();
+    void loadFacebookAccessUsers();
     if (status) {
       status.classList.remove("is-loading");
       status.innerHTML = isConnected

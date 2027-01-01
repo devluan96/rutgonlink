@@ -262,7 +262,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <link rel="stylesheet" href="/app.css?v=20261230-facebook-multimedia-v1" />
+    <link rel="stylesheet" href="/app.css?v=20270101-facebook-access-tab-v1" />
   </head>
   <body class="app-shell-booting">
     <div id="appBootSplash" role="status" aria-live="polite">
@@ -1515,6 +1515,7 @@
               </div>
               <nav class="facebook-publisher-tabs" aria-label="Facebook Publisher tabs">
                 <button type="button" class="facebook-publisher-tab is-active" data-facebook-tab="compose" onclick="switchFacebookPublisherTab('compose')">Soạn bài</button>
+                <button type="button" class="facebook-publisher-tab" data-facebook-tab="access" onclick="switchFacebookPublisherTab('access')">Cấp quyền Page</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="schedule" onclick="switchFacebookPublisherTab('schedule')">Lịch đăng</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="posts" onclick="switchFacebookPublisherTab('posts')">Bài đã đăng</button>
                 <button type="button" class="facebook-publisher-tab" data-facebook-tab="log" onclick="switchFacebookPublisherTab(&#39;log&#39;)">Nh&#7853;t k&#253;</button>
@@ -1570,6 +1571,27 @@ https://link-2.com"></textarea>
                   </div>
                   </aside>
               </section>
+              <section id="facebookAccessPanel" class="facebook-publisher-card facebook-access-panel" hidden>
+<div class="facebook-publisher-card facebook-access-card">
+  <div class="facebook-card-head"><div><span class="facebook-step">04</span><h2>Cấp quyền Page</h2></div><span class="facebook-card-note">Business Manager</span></div>
+  <p class="facebook-help">Mời người khác vào Business Manager rồi cấp quyền cho các Page đang được chọn ở trên.</p>
+  <label class="facebook-field-label" for="facebookAccessBusiness">Business Manager</label>
+  <select id="facebookAccessBusiness" class="facebook-input" onchange="loadFacebookAccessUsers()"><option value="">Chưa tải Business Manager</option></select>
+  <label class="facebook-field-label" for="facebookAccessUser">Business user</label>
+  <select id="facebookAccessUser" class="facebook-input"><option value="">Chưa có Business user</option></select>
+  <div class="facebook-access-invite-row">
+    <input id="facebookAccessInviteEmail" class="facebook-input" type="email" placeholder="Email người cần mời">
+    <button type="button" class="facebook-secondary-button" onclick="inviteFacebookBusinessUser()">Mời</button>
+  </div>
+  <div class="facebook-access-tasks" role="group" aria-label="Quyền Page">
+    <label><input type="checkbox" value="CREATE_CONTENT" checked> Đăng bài</label>
+    <label><input type="checkbox" value="MODERATE" checked> Quản lý bình luận</label>
+    <label><input type="checkbox" value="ANALYZE" checked> Xem thống kê</label>
+    <label><input type="checkbox" value="MANAGE"> Quản lý Page toàn quyền</label>
+  </div>
+  <button type="button" class="facebook-primary-button" onclick="assignFacebookPageAccess()">Cấp quyền cho các Page đã chọn</button>
+  <small id="facebookAccessHint" class="facebook-help">Cần kết nối lại Facebook nếu chưa thấy Business Manager.</small>
+</div></section>
               <section id="facebookLogPanel" class="facebook-publisher-card facebook-live-log-card facebook-log-tab-panel" hidden>
                 <div class="facebook-card-head">
                   <div><span class="facebook-step">04</span><h2>Nhật ký phát hành</h2></div>
@@ -3547,7 +3569,7 @@ https://link-2.com"></textarea>
     <div class="toast" id="toast"></div>
 
     <script src="/shared-client.js"></script>
-    <script src="/app.js?v=20261230-facebook-multimedia-v1"></script>
+    <script src="/app.js?v=20270101-facebook-access-tab-v1"></script>
   </body>
 </html>
 
