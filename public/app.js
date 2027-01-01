@@ -6037,7 +6037,7 @@ function renderFacebookHistoryLogCompact() {
 }
 
 function switchFacebookPublisherTab(tab) {
-  const activeTab = ["schedule", "posts", "log"].includes(tab)
+  const activeTab = ["access", "schedule", "posts", "log"].includes(tab)
     ? tab
     : "compose";
   document.querySelectorAll("[data-facebook-tab]").forEach((button) => {
@@ -6047,13 +6047,16 @@ function switchFacebookPublisherTab(tab) {
     );
   });
   const composePanel = document.getElementById("facebookComposePanel");
+  const accessPanel = document.getElementById("facebookAccessPanel");
   const schedulePanel = document.getElementById("facebookSchedulePanel");
   const postsPanel = document.getElementById("facebookPostsPanel");
   const logPanel = document.getElementById("facebookLogPanel");
   if (composePanel) composePanel.hidden = activeTab !== "compose";
+  if (accessPanel) accessPanel.hidden = activeTab !== "access";
   if (schedulePanel) schedulePanel.hidden = activeTab !== "schedule";
   if (postsPanel) postsPanel.hidden = activeTab !== "posts";
   if (logPanel) logPanel.hidden = activeTab !== "log";
+  if (activeTab === "access") void loadFacebookAccessUsers();
   if (activeTab === "posts") void loadFacebookPosts();
   if (activeTab === "schedule") {
     renderFacebookScheduleList();

@@ -20798,6 +20798,8 @@ html[data-theme="dark"] #appScreen .tb-tab.active::after {
 .facebook-comment-composer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .facebook-comment-composer-actions button { min-height: 32px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg3); color: var(--accent-strong); font-size: 11px; font-weight: 800; cursor: pointer; }
 .facebook-comment-composer-actions button:last-child { background: var(--accent-base); color: var(--accent-contrast); border-color: var(--accent-base); }
+.facebook-access-panel { max-width: 760px; }
+.facebook-access-panel > .facebook-access-card { border: 0; padding: 0; background: transparent; box-shadow: none; }
 .facebook-access-card { display: grid; gap: 10px; }
 .facebook-access-invite-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .facebook-access-invite-row .facebook-input { min-width: 0; }
